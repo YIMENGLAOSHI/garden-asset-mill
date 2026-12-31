@@ -1,0 +1,18 @@
+# 字节级工件禁止行尾转换：一旦 text 化，checkout 会改字节，
+# 于是"记录在案的 sha256"永远复现不了。实测教训见 NOTICE.md。
+*.step  binary
+*.stp   binary
+*.dxf   binary
+*.glb   binary
+*.gltf  text eol=lf
+*.json  text eol=lf
+*.py    text eol=lf
+*.md    text eol=lf
+*.yml   text eol=lf
+*.csv   text eol=lf
+*.sha256 text eol=lf
+*.usda  binary
+*.scad  binary
+*.ply   binary
+*.obj   binary
+*.stl   binary

@@ -100,3 +100,10 @@
   - 来自 `DeterminismPack_v0.1_补丁与DeviceIR模板.zip`，用于让测试与变异算子在**离线、无外部路径**条件下也能跑（否则 CI 上因缺样例而静默 skip，响应率统计就成了自证）。
   - 副本 sha256：`f46ecaead66f6e42524fd4c2e9fab1c782f310664928cce7d535e83a8e7ae88a`
 - `upstream/gate_assembly.step`（sha256 `e0fe6ef2688c541751d1ceeb0af7e61da1883975ac73a3c2eeb392658836e1dc`）与 `upstream/gate_assembly.step.sha256`（sha256 `24423e05469f006f8b8fcdd9a19a5359212b87849dd244b3be7bdc44fbc66bb1`）：随仓携带的**不可复现证据**，供单测在离线环境实跑。
+
+## 一条由本仓测试抓到的仓库级缺陷
+
+`upstream/gate_assembly.step` 首次提交后，CI 上的单测报**记录校验和与检出字节不符**（`e0fe6ef2…` vs `da80387d…`）。原因不是文件坏了，而是 git 把 STEP 当文本做了行尾归一化：`core.autocrlf=true` 下 checkout 改写了字节。
+
+这与本账号在 TOE-CX / genome-evolution-platform 上遇到的"磁盘≠blob 但 git status 报 clean"是同一个坑，只是这次它伪装成"上游校验和不可信"。
+**处置**：加 `.gitattributes` 把 `*.step/*.stl/*.ply/*.obj/*.usda` 等按 binary 处理，并重建 index；随后校验"index blob = 工作区文件 = 记录在案的 sha256"三者一致。修完 CI 复验。
