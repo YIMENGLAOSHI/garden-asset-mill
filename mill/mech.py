@@ -218,6 +218,17 @@ def check_device_ir(dev: dict) -> dict:
     timeout = next((s["timeout_ticks"] for s in dev["state_machine"]["states"]
                     if s["id"] == "OPENING"), None)
 
+    # 自检：本模块生成的加速度律是否满足 IR 声明的 max_jerk。
+    # 注意这是对**我们自己**的判据，不是对上游 IR 的——先审自己再审别人。
+    accs = [s[3] for s in run_fix["samples"]]
+    jerk_measured = max((abs(b - a) / dt for a, b in zip(accs, accs[1:])), default=0.0)
+    if lim["max_jerk"] and jerk_measured > lim["max_jerk"]:
+        issues.append({
+            "id": "SELF_PROFILE_JERK_VIOLATION", "severity": "error",
+            "detail": "本切片生成的速度曲线用 min(a_max, dv) 一步钳位，等效 jerk=%.1f m/s^3 "
+                      "> IR 声明 max_jerk=%.1f；需改为 S 曲线（jerk 受限）后才能作为控制参数下发。"
+                      "此缺陷如实上报，不做静默修正" % (jerk_measured, lim["max_jerk"])})
+
     issues = []
     if timeout is not None and run_fix["ticks"] > timeout:
         issues.append({"id": "OPENING_TIMEOUT", "severity": "error",
@@ -244,6 +255,7 @@ def check_device_ir(dev: dict) -> dict:
         "ticks_to_open": run_fix["ticks"], "elapsed_s": run_fix["elapsed_s"],
         "peak_v": run_fix["peak_v"], "peak_a": run_fix["peak_a"],
         "stop_distance_m_at_alimit": d_stop, "stop_time_ms_at_alimit": t_stop_ms,
+        "jerk_declared": lim["max_jerk"], "jerk_measured_profile": jerk_measured,
         "fix_vs_float_tick_delta": run_fix["ticks"] - run_flt["ticks"],
         "fix_vs_float_pos_delta_m": abs(run_fix["samples"][-1][1] - run_flt["pos"]),
         "state_hash_fix": state_hash([(t, p, vl) for t, p, vl, _ in run_fix["samples"]]),
