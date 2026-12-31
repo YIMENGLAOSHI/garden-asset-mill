@@ -1,0 +1,371 @@
+{
+  "registry_version": "0.1.0",
+  "id": "asset-mill-chains",
+  "title": "游戏/3D 资产加工链路的制度化管理注册表",
+  "source_chain": "本注册表由 garden-asset-mill 已实测跑通的加工链反推制度化成文",
+  "updated": "2026-12-31",
+  "global_invariants": [
+    "I1 任何链路的身份摘要不得包含墙钟时间（实测教训：车辆仓同输入 300 次产生 11 个不同 verdict_id）",
+    "I2 缺省值不得伪装成数据：字段缺失必须拒收，不得填默认值放行",
+    "I3 局部指标不得替代独立审计：修复器自述结论不作为放行依据，须由独立审计器复核",
+    "I4 分发轨道独立判定：internal_only 通过不得连带 distribution 通过",
+    "I5 未实现的算子不得被链路引用；规则即数据，但只能组合已注册算子",
+    "I6 声称已通过的判据必须可被反向注入证伪（响应率必须 100%）",
+    "I7 三角网不得直接进入加工图纸：图纸只能来自通过残差门的参数化实体"
+  ],
+  "stages": {
+    "S0": {
+      "name": "接入",
+      "gates": [
+        "G0"
+      ]
+    },
+    "S1": {
+      "name": "规范化与修复",
+      "gates": [
+        "G1"
+      ]
+    },
+    "S2": {
+      "name": "参数化重建/二创",
+      "gates": [
+        "G2"
+      ]
+    },
+    "S3": {
+      "name": "确定性与机构复核",
+      "gates": [
+        "G3"
+      ]
+    },
+    "S4": {
+      "name": "工程出图",
+      "gates": [
+        "G4"
+      ]
+    },
+    "S5": {
+      "name": "封装与回执",
+      "gates": [
+        "G5"
+      ]
+    }
+  },
+  "chains": [
+    {
+      "id": "C1-usda-to-drawing",
+      "title": "游戏资产 USDA → 加工图纸",
+      "input_formats": [
+        "usda"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S4",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/geom.py:parse_usda_scene",
+        "mill/rules.py",
+        "mill/recon.py",
+        "tools/make_mfg_pack.py",
+        "mill/seal.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12",
+        "receipt_json",
+        "manifest"
+      ],
+      "license_precondition": "逐模型许可判定；UNKNOWN 仅可 internal_only",
+      "status": "implemented",
+      "evidence": "4 个真实资产共 27 页零件图；残差台账见 build/remeasure.json",
+      "tests": [
+        "tests/test_gates.py"
+      ]
+    },
+    {
+      "id": "C2-gltf-to-drawing",
+      "title": "引擎就绪 glTF/GLB → 加工图纸",
+      "input_formats": [
+        "gltf",
+        "glb"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S4",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/formats.py:read_gltf",
+        "mill/rules.py",
+        "tools/make_mfg_pack.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12",
+        "receipt_json"
+      ],
+      "license_precondition": "Khronos 样本逐模型许可（CC0/CC-BY 放行，NC 拒）",
+      "status": "implemented",
+      "evidence": "语料 133 条来自 gltf/assimp/trimesh 三源",
+      "tests": [
+        "tests/test_gates.py"
+      ]
+    },
+    {
+      "id": "C3-objstlply-to-drawing",
+      "title": "通用 3D 库 OBJ/STL/PLY → 加工图纸",
+      "input_formats": [
+        "obj",
+        "stl",
+        "ply"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S4",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/formats.py",
+        "mill/geom.py",
+        "tools/make_mfg_pack.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12"
+      ],
+      "license_precondition": "trimesh 样本实测全为 CC-BY-NC → 该链只能内部参考",
+      "status": "implemented",
+      "evidence": "assimp 测试集解析成功，阶段归因见 build/remeasure.json",
+      "tests": [
+        "tests/test_gates.py"
+      ]
+    },
+    {
+      "id": "C4-deviceir-to-drawing",
+      "title": "DeviceIR 机构 → 加工图纸 + 运动仿真",
+      "input_formats": [
+        "device_ir_json"
+      ],
+      "stages": [
+        "S2",
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G2",
+        "G3",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/mech.py:s_curve",
+        "tools/run_pipeline.py",
+        "tools/make_mfg_pack.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "step_brep",
+        "mp4_motion",
+        "trace_csv",
+        "receipt_json"
+      ],
+      "license_precondition": "上游包未附 LICENSE → internal_only",
+      "status": "implemented",
+      "evidence": "往复门 310 tick 全周期；峰值 jerk 7.998 ≤ 声明 8.0",
+      "tests": [
+        "tests/test_gates.py"
+      ]
+    },
+    {
+      "id": "C5-asset-to-effect-video",
+      "title": "资产 → 效果快照/视频",
+      "input_formats": [
+        "usda",
+        "gltf",
+        "obj"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S4"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G4"
+      ],
+      "modules": [
+        "mill/render.py",
+        "tools/svg_snapshot.py",
+        "tools/make_video.py"
+      ],
+      "outputs": [
+        "png_snapshot",
+        "svg_snapshot",
+        "mp4_turntable",
+        "frame_ledger"
+      ],
+      "license_precondition": "同 C1；不得用生成模型补外观（会伪造证据）",
+      "status": "implemented",
+      "evidence": "346 帧全部由几何计算，帧台账 build/frames/ledger.json",
+      "tests": [
+        "tests/test_gates.py"
+      ]
+    },
+    {
+      "id": "C6-asset-to-ifc-revit",
+      "title": "建筑构件 → BIM-IR → IFC / Revit",
+      "input_formats": [
+        "usda",
+        "gltf"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G5"
+      ],
+      "modules": [
+        "外部：garden-openbim-adapter/tools/ir_to_ifc.py",
+        "外部：garden-openbim-adapter/tools/ir_to_revit_csharp.py"
+      ],
+      "outputs": [
+        "ifc43",
+        "revit_csharp_import",
+        "bim_ir"
+      ],
+      "license_precondition": "构件须为建筑语义（本注册表不含建筑语义判定器）",
+      "status": "declared_not_run",
+      "evidence": "本会话未执行；openbim 侧未接 asset-mill 的 scene_ir 适配器",
+      "tests": []
+    },
+    {
+      "id": "C7-asset-to-print",
+      "title": "资产 → 3D 打印包",
+      "input_formats": [
+        "usda",
+        "stl",
+        "obj"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G5"
+      ],
+      "modules": [
+        "外部：garden-sand3d-adapter/tools/salvage.py",
+        "外部：ai-revit-refactored/src/Print3D"
+      ],
+      "outputs": [
+        "print_plan",
+        "slice_pack",
+        "conservation_report"
+      ],
+      "license_precondition": "同 C1",
+      "status": "declared_not_run",
+      "evidence": "sand3d 侧历史实测 salvage 69.7%；本链未在本会话执行",
+      "tests": [],
+      "note": "不含 S4：打印包不是加工图纸，不得冒领 G4 结论"
+    },
+    {
+      "id": "C8-scad-to-drawing",
+      "title": "参数化 CAD（.scad）→ 加工图纸",
+      "input_formats": [
+        "scad"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S4"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G4"
+      ],
+      "modules": [
+        "需 OpenSCAD 求值器（本机无）"
+      ],
+      "outputs": [
+        "csg_evaluated",
+        "pdf_machining_atlas"
+      ],
+      "license_precondition": "BOSL2 为 MIT，可派生",
+      "status": "declared_not_run",
+      "evidence": "66 个 .scad 已落盘，但无求值器，未产出几何",
+      "tests": []
+    },
+    {
+      "id": "C9-proprietary-register-only",
+      "title": "专有格式（fbx/lwo/mdl/3ds/dae/blend/max）",
+      "input_formats": [
+        "fbx",
+        "lwo",
+        "mdl",
+        "3ds",
+        "dae",
+        "blend",
+        "max"
+      ],
+      "stages": [
+        "S0"
+      ],
+      "gates": [
+        "G0"
+      ],
+      "modules": [
+        "mill/formats.py:REGISTERED_ONLY"
+      ],
+      "outputs": [
+        "provenance_ledger"
+      ],
+      "license_precondition": "多数为专有格式，仅登记不解析",
+      "status": "declared_not_run",
+      "evidence": "刻意不做假接口：不解析就不声称支持",
+      "tests": []
+    }
+  ]
+}

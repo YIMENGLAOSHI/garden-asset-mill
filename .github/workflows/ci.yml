@@ -27,5 +27,7 @@ jobs:
         run: python -c "import sys;sys.path.insert(0,'.');from mill import rules;print(len(rules.load_rules()),'rules ok')"
       - name: 判据响应率必须 100%
         run: python mill/mutation.py
+      - name: 链路注册表校验（含反向注入必须 6/6 拦下）
+        run: python chains/validate_chains.py
       - name: 仓内证据校验（跨仓字节互检属本地任务，见 NOTICE 说明）
         run: python tools/check_notice.py
