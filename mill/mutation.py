@@ -93,6 +93,11 @@ def m_residual_blow(ctx):
                                     "pass_surface": False})
 
 
+def m_vacuous_g4(ctx):
+    from mill import gates
+    return gates.g4_traceability({}, [], produced=True)
+
+
 def m_untracked_dim(ctx):
     from mill import gates
     reg = {"1200±1.2": {"part": "P-01", "basis": "measured"}}
@@ -169,6 +174,7 @@ OPS = [
     ("IR 枚举外关节类型", "G2", m_bad_ir_field),
     ("IR 夹带未定义段", "G2", m_unknown_ir_field),
     ("重建残差超限", "G2", m_residual_blow),
+    ("零尺寸却宣称出图", "G4", m_vacuous_g4),
     ("图上凭空尺寸", "G4", m_untracked_dim),
     ("推断值标公差", "G4", m_inferred_toleranced),
     ("墙钟进身份哈希", "G5", m_wallclock_identity),

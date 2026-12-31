@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import math
 import os
@@ -20,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mill import draw, geom, recon, seal                          # noqa: E402
+from mill import draw, formats, geom, recon, rules, seal                          # noqa: E402
 from mill.draw import dxf_dims_linear, dxf_line, dxf_poly, dxf_text      # noqa: E402
 from mill.recon import Dim, PartSpec                                     # noqa: E402
 
@@ -438,6 +439,143 @@ def run_library(root: str, maxn: int, size_cap: int, outdir: str) -> dict:
     return stat
 
 
+
+# ---------------------------------------------------------------- 资产 -> 图纸
+def emit_from_geometry(geom_parts, outdir, reg, stamp, meta):
+    """把重建出的参数化实体画成图。尺寸一律 basis=measured，出处指向网格实测量。
+
+    与 author_gate_parts() 的区别就在出处：这里的数是**从资产上量的**，
+    所以可以带公差进验收；机构件那条路里多数尺寸是我补的，只能进括号。
+    """
+    made = []
+    for i, gp in enumerate(geom_parts, 1):
+        pid = "A-%02d" % i
+        if gp["kind"] == "box":
+            x0, y0, z0, x1, y1, z1 = gp["mm"]
+            L, W, H = (x1 - x0), (y1 - y0), (z1 - z0)
+            part = PartSpec(pid, gp.get("name", "棱柱件"), "box", {
+                "L": Dim(L, "measured", "mesh:AABB dx @%s" % gp["src"]),
+                "W": Dim(W, "measured", "mesh:AABB dy @%s" % gp["src"]),
+                "H": Dim(H, "measured", "mesh:AABB dz @%s" % gp["src"]),
+            }, meta.get("material", "待指定"), "切割/机加（按材料定）")
+            for j, h in enumerate(gp.get("holes", []), 1):
+                part.holes.append({
+                    "n": 1,
+                    "d": Dim(h["d_mm"], "measured", "mesh:cylinder-fit #%d CV=%.4f"
+                             % (j, h["cv"])),
+                    "pitch": Dim(h["pos_mm"], "measured", "mesh:hole-center @%s" % gp["src"]),
+                    "std": ("Ø%g 通孔" % round(h["d_mm"], 1)) if h["through"]
+                           else ("Ø%g 盲孔 深%g" % (round(h["d_mm"], 1), round(h["depth_mm"], 1)))})
+        else:
+            d, ln = gp["d_mm"], gp["l_mm"]
+            part = PartSpec(pid, gp.get("name", "回转件"), "cylinder", {
+                "L": Dim(ln, "measured", "mesh:max-extent @%s" % gp["src"]),
+                "W": Dim(d, "measured", "mesh:min-section @%s" % gp["src"]),
+                "H": Dim(d, "measured", "mesh:min-section @%s" % gp["src"]),
+            }, meta.get("material", "待指定"), "车削/下料")
+        made.append(emit_part(part, outdir, reg, stamp))
+    return made
+
+
+def run_asset_full(path, outdir, material="待指定"):
+    """S0 -> S5 全链：真实资产网格进，图纸出。过不了门禁就不出图。"""
+    from mill import calib, gates
+    os.makedirs(outdir, exist_ok=True)
+    src = formats.load(path) if formats.sniff(path) != "usda" else geom.parse_usda(path)
+    if not src.get("meters_per_unit"):
+        src = dict(src, meters_per_unit=1.0)
+    if src.get("up_axis_src") in (None, "unknown"):
+        src = dict(src, up_axis_src="Z")
+    mesh = geom.to_dcs1(src)
+    rep = geom.repair(mesh)
+    a1 = rep["audit_after"]
+    feats = rules.features(rep["mesh"], dict(a1, volume_rel_change=rep["volume_rel_change"]))
+    rule = rules.select(feats)
+    out = {"file": os.path.basename(path), "prim": src.get("prim", ""),
+           "rule": rule["id"], "audit_before": rep["audit_before"], "audit_after": a1,
+           "ops": rep["ops"], "weld_tol_m": rep.get("weld_tol_m")}
+    g1 = gates.g1_geometry(rep)
+    _att = {}
+    try:
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import make_delivery as _md
+        _att = {"internal_use_accepted": _md.ATTESTATION["internal_use_accepted"],
+                "attested_quote": _md.ATTESTATION["attested_quote"]}
+    except Exception:
+        pass
+    g0 = gates.g0_license(dict({
+        "origin_kind": "local_asset_library", "origin_id": os.path.basename(path),
+        "license_spdx": "UNKNOWN", "allows_derivative": False,
+        "allows_redistribution": False, "source_sha256": seal.sha256_file(path)}, **_att),
+        usage="internal_only")
+    if not g1["pass_"] or rule["id"] == "reject-nonparametric":
+        out.update({"gates": {"G0": g0, "G1": g1, "G2": {"id": "G2", "pass": False,
+                       "reasons": ["未进入重建：%s" % rule["id"]], "limits": {}}},
+                    "produced": 0,
+                    "blocking": "G1 或规则适用域不通过，**不出图**（只出诊断）"})
+        return out
+
+    applied = rules.apply_rule(rule, rep["mesh"])
+    geo = applied["geometry"]
+    boxes, hs = [], []
+    if geo["kind"] == "holed_boxes":
+        boxes = geo["boxes"]
+        hs = geo.get("holes", [])
+    elif geo["kind"] == "boxes":
+        boxes = geo["boxes"]
+    resid = recon.measure_residual(rep["mesh"], boxes, holes_=hs) if boxes else         recon.measure_residual(rep["mesh"], [])
+    parts = []
+    for b in boxes:
+        parts.append({"kind": "box", "src": "slab z=[%.4f,%.4f]" % (b["z0"], b["z1"]),
+                      "mm": [b["x0"] * 1000.0, b["y0"] * 1000.0, b["z0"] * 1000.0,
+                             b["x1"] * 1000.0, b["y1"] * 1000.0, b["z1"] * 1000.0],
+                      "holes": [{"d_mm": h["radius_m"] * 2000.0,
+                                 "pos_mm": h["center"][0] * 1000.0,
+                                 "depth_mm": h["depth_m"] * 1000.0,
+                                 "cv": h["circle_cv"], "through": h["through"]}
+                                for h in hs]})
+    if geo["kind"] == "cylinder":
+        parts = [{"kind": "cylinder", "src": "bbox-proxy",
+                  "d_mm": geo["radius_m"] * 2000.0, "l_mm": geo["height_m"] * 1000.0}]
+
+    acc = rule["acceptance"]
+    g2 = {"id": "G2-residual", "pass": (resid["volume_rel"] <= acc["volume_rel_max"]
+                                        and resid["hausdorff_mesh_to_boxes_m"]
+                                        <= acc["hausdorff_max_m"]),
+          "reasons": [], "limits": acc,
+          "measured": {k: resid[k] for k in ("volume_rel", "hausdorff_mesh_to_boxes_m",
+                                             "box_count", "holes_used")}}
+    if not g2["pass"]:
+        g2["reasons"] = ["体积残差 %.4f > %.4f" % (resid["volume_rel"], acc["volume_rel_max"]),
+                         "表面偏离 %.4e m > %.4e m" % (resid["hausdorff_mesh_to_boxes_m"],
+                                                  acc["hausdorff_max_m"])]
+    stamp = seal.sha256_bytes(seal.canonical_json(
+        {"f": out["file"], "r": rule["id"], "v": resid["volume_mesh_m3"]}))[:12]
+    reg = {}
+    files = []
+    if g2["pass"]:
+        for _m in emit_from_geometry(parts, outdir, reg, stamp,
+                                     {"material": material}):
+            files.extend(_m.values())
+        json.dump({"source": os.path.basename(path), "rule": rule["id"],
+                   "residual": resid, "acceptance": acc, "parts": len(parts),
+                   "stamp": stamp, "basis_policy": "measured",
+                   "note": "尺寸由网格实测得到，可带公差；材料字段需人工指定"},
+                  io.open(os.path.join(outdir, "reconstruction.json"), "w",
+                          encoding="utf-8"), ensure_ascii=False, indent=1)
+        files.append(os.path.join(outdir, "reconstruction.json"))
+    emitted = []
+    for f in files:
+        if str(f).endswith(".dxf"):
+            emitted += draw.scan_dxf_dims(f)
+    g4 = gates.g4_traceability(reg, emitted, produced=bool(files))
+    out.update({"gates": {"G0": g0, "G1": g1, "G2": g2, "G4": g4},
+                "residual": resid, "produced": len([f for f in files
+                                                    if str(f).endswith((".dxf", ".svg"))]),
+                "files": [os.path.basename(str(f)) for f in files], "stamp": stamp,
+                "dims": len(reg), "blocking": None if g2["pass"] else "G2 残差超阈，不出图"})
+    return out
+
 def main():
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -447,6 +585,10 @@ def main():
     g = sp.add_parser("gate")
     g.add_argument("--dev", default=DEFAULT_DEV)
     g.add_argument("--out", default="build/gate")
+    af = sp.add_parser("asset-full")
+    af.add_argument("path")
+    af.add_argument("--out", default="build/asset_full")
+    af.add_argument("--material", default="待指定")
     l = sp.add_parser("library")
     l.add_argument("--root", default=r"D:\github-music\garden-sand3d-adapter\_dl\s3d_samples")
     l.add_argument("--max", type=int, default=40)
@@ -456,7 +598,22 @@ def main():
     t.add_argument("--dev", default=DEFAULT_DEV)
     args = ap.parse_args()
 
-    if args.cmd == "asset":
+    if args.cmd == "asset-full":
+        r = run_asset_full(args.path, args.out, args.material)
+        print("资产:", r["file"][:52], "| 规则:", r.get("rule"))
+        for k, v in r.get("gates", {}).items():
+            ok = v.get("pass_") if "pass_" in v else v.get("pass")
+            print("  %s %s %s" % (k, "PASS" if ok else "RED",
+                                  "; ".join(v.get("reasons", []))[:96]))
+        if r.get("residual"):
+            rs = r["residual"]
+            print("  残差: 体积 %.5f | 表面 %.3e m | 箱 %d | 孔 %d"
+                  % (rs["volume_rel"], rs["hausdorff_mesh_to_boxes_m"],
+                     rs["box_count"], rs.get("holes_used", 0)))
+        print("  产出工件 %d 个：%s" % (r["produced"], ", ".join(r["files"][:6])))
+        if r.get("blocking"):
+            print("  阻塞：", r["blocking"])
+    elif args.cmd == "asset":
         r = run_asset(args.path, args.out)
         print(json.dumps({k: r[k] for k in ("file", "prim", "boxes") if k in r},
                          ensure_ascii=False))

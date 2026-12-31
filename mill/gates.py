@@ -145,9 +145,16 @@ def g3_determinism(run_a: str, run_b: str, mech: dict) -> dict:
 
 
 # ---------------------------------------------------------------- G4 尺寸可追溯
-def g4_traceability(dim_registry: dict, emitted_tokens: list) -> dict:
-    """图上每个尺寸数字都要能反查到 IR 字段。反查不到即判红。"""
+def g4_traceability(dim_registry: dict, emitted_tokens: list, produced: bool = True) -> dict:
+    """图上每个尺寸数字都要能反查到 IR 字段。反查不到即判红。
+
+    `produced=True` 时**零尺寸视为缺陷而不是通过**：
+    实测中本门禁在"本次没画任何零件图"的运行里空转过绿（47 次 PASS 对 14 件出图），
+    那种绿毫无信息量，属于「绿着跳过」的同一种病。
+    """
     reasons, untracked = [], []
+    if produced and not dim_registry:
+        reasons.append("宣称已出图但尺寸登记为 0：无可追溯内容，不能算通过")
     for tok in emitted_tokens:
         core = tok.strip().strip("()")
         if "±" in core:
