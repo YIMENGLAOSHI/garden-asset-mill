@@ -32,9 +32,12 @@ def _cam(az, el):
     ce, se = math.cos(el), math.sin(el)
     fwd = (-ca * ce, -sa * ce, -se)
     right = (-sa, ca, 0.0)
-    up = (fwd[1] * right[2] - fwd[2] * right[1],
-          fwd[2] * right[0] - fwd[0] * right[2],
-          fwd[0] * right[1] - fwd[1] * right[0])
+    # up 必须是 right × fwd：用 fwd × right 会得到左手系基，世界 Z-up 在
+    # 屏幕上变成向下，整幅图上下颠倒（对称的岩石/机械件看不出来，
+    # 建筑一眼就露馅）。
+    up = (right[1] * fwd[2] - right[2] * fwd[1],
+          right[2] * fwd[0] - right[0] * fwd[2],
+          right[0] * fwd[1] - right[1] * fwd[0])
     return right, up, fwd
 
 
