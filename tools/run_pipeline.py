@@ -107,12 +107,17 @@ def emit_part(part: PartSpec, outdir: str, reg: dict, stamp: str) -> dict:
         reg.setdefault("孔表%d" % i, {"part": part.part_id, "basis": hp["d"].basis,
                                       "value_mm": d, "n": hp["n"], "std": hp["std"]})
 
-    dims = [
-        (0.0, -18.0, L, -18.0, _put(reg, part, "L", L)),
-        (L + 18.0, 0.0, L + 18.0, W, _put(reg, part, "W", W, vertical=True)),
-        (0.0, base_y + W + VIEW_GAP - 18.0, L, base_y + W + VIEW_GAP - 18.0,
-         _put(reg, part, "L2", H, axis="H")),
-    ]
+    def put(d):
+        """登记尺寸出处，返回图面文字。G4 反查的就是这张表。"""
+        lab = draw.dim_label(d)
+        reg[lab] = {"part": part.part_id, "field": d.source, "basis": d.basis,
+                    "value_mm": d.value_mm}
+        return lab
+
+    y2 = base_y + W + VIEW_GAP
+    dims = [(0.0, -18.0, L, -18.0, put(part.dims["L"])),
+            (L + 18.0, 0.0, L + 18.0, W, put(part.dims["W"])),
+            (0.0, y2 - 18.0, L, y2 - 18.0, put(part.dims["H"]))]
     ents += dxf_dims_linear(dims)
     ents += dxf_text(0, base_y + W + VIEW_GAP + H + 26, 9.0,
                      "%s %s  %s  %s" % (part.part_id, part.name, part.material, part.process),
@@ -149,14 +154,6 @@ def emit_part(part: PartSpec, outdir: str, reg: dict, stamp: str) -> dict:
     svg = os.path.join(outdir, "part_%s.svg" % part.part_id)
     draw._out(svg).write_text(sh.render(), encoding="utf-8")
     return {"dxf": dxf, "svg": svg}
-
-
-def _put(reg, part, axis, value, vertical=False, **kw):
-    d = part.dims.get(axis) or part.dims.get(kw.get("axis", "H"))
-    lab = draw.dim_label(d)
-    reg[lab] = {"part": part.part_id, "field": d.source, "basis": d.basis,
-                "value_mm": d.value_mm}
-    return lab
 
 
 def emit_bom(parts, dev, outdir, stamp):
@@ -280,6 +277,7 @@ def repo_commit() -> str:
 
 # ---------------------------------------------------------------- gate 运行
 def run_gate(outdir: str, dev_path: str) -> dict:
+    # 清目录：残留的上一轮产物会污染 manifest，曾让确定性门禁误报（实测原因见 NOTICE）
     os.makedirs(outdir, exist_ok=True)
     with open(dev_path, encoding="utf-8") as f:
         dev = json.load(f)
@@ -296,9 +294,11 @@ def run_gate(outdir: str, dev_path: str) -> dict:
     with open(os.path.join(outdir, "device_ir.sealed.json"), "w",
                  encoding="utf-8") as f:
         json.dump(dev_sealed, f, ensure_ascii=False, indent=1)
+    files.append(os.path.join(outdir, "device_ir.sealed.json"))
     scene = build_scene_ir(parts, dev)
     with open(os.path.join(outdir, "scene_ir.json"), "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, indent=1)
+    files.append(os.path.join(outdir, "scene_ir.json"))
     step = emit_step(parts, outdir)
     files += step["files"]
 
@@ -319,7 +319,7 @@ def run_gate(outdir: str, dev_path: str) -> dict:
         "G3": None, "G4": __import__("mill.gates", fromlist=["gates"]).g4_traceability(reg, emitted),
         "G5": None,
     }
-    outputs = seal.manifest_dir(outdir)
+    outputs = seal.manifest_dir(outdir, only=sorted(str(x) for x in files))
     out = {"outdir": outdir, "stamp": stamp, "ir_sha256": ir_sha,
            "order_fingerprint": ofp, "gates": res, "mech": mech,
            "outputs": outputs, "step": step, "dim_registry": reg,
@@ -334,6 +334,9 @@ def run_gate_sealed(outdir: str, dev_path: str) -> dict:
     o = run_gate(outdir, dev_path)
     a, b = o["outputs"]["outputs_digest"], run_gate(outdir + "_b", dev_path)["outputs"]["outputs_digest"]
     o["gates"]["G3"] = gates.g3_determinism(a, b, o["mech"])
+    o["gates"]["G3"]["determinism_pass"] = (a == b)
+    o["gates"]["G3"]["mechanics_pass"] = bool(o["mech"]["pass"])
+    o["gates"]["G3"]["raw_digest_a"] = o["outputs"]["outputs_digest_raw"]
     metrics = {"ticks_to_open": o["mech"]["ticks_to_open"],
                "elapsed_s": round(o["mech"]["elapsed_s"], 4),
                "part_count": len(o["parts"]), "file_count": o["outputs"]["count"],

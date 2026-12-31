@@ -78,21 +78,74 @@ def ir_selfhash(dev_ir: dict) -> dict:
     return out, digest, ofp
 
 
-def manifest_dir(outdir: str) -> dict:
-    """逐文件 sha256 + 总摘要。目录内不允许出现时间戳命名，否则不可复算。"""
+# Open CASCADE 的 STEP 写出器把**进程内全局序号**写进 PRODUCT 名
+# （实测同一输入两次导出得到 'Open CASCADE STEP translator 7.9 1' 与 '... 7.9 4'）。
+# 这不是几何差异，但会破坏字节等值。处理原则：
+#   * 原始 sha256 照实记录，不掩盖；
+#   * 另算 normalized 摘要，**只**替换该序号，用来证明差异仅此一处；
+#   * 若归一化后仍不等，说明有真实几何差异 -> 确定性门禁照样判红。
+import re as _re
+
+# Open CASCADE 的 STEP 写出器有两处**与几何无关**的不确定内容：
+#   1) PRODUCT 名里的进程内全局序号：'Open CASCADE STEP translator 7.9 1' / '... 7.9 4'
+#   2) FILE_NAME 里的 ISO 墙钟时间戳：'2026-12-31T09:58:52'
+# 上游包自带的 examples/generated_output/gate_assembly.step 实测含该时间戳，
+# 而它同时提供了 gate_assembly.step.sha256 —— 那个校验和**无法通过重新生成复现**。
+# 处理原则：raw 照实记录；normalized 只中和这两处，用于证明"差异仅此两处"。
+_OCC_SEQ = _re.compile(rb"('Open CASCADE STEP translator [0-9.]+ )[0-9]+")
+_ISO_TS = _re.compile(rb"'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'")
+
+
+def normalize_step(data: bytes) -> bytes:
+    data = _OCC_SEQ.sub(rb"\g<1><seq>", data)
+    return _ISO_TS.sub(b"'<timestamp>'", data)
+
+
+def sha256_file_raw(path: str) -> str:
+    return sha256_file(path)
+
+
+def sha256_file_normalized(path: str) -> str:
+    if not path.lower().endswith((".step", ".stp")):
+        return sha256_file(path)
+    with open(path, "rb") as f:
+        return sha256_bytes(normalize_step(f.read()))
+
+
+def manifest_dir(outdir: str, only=None) -> dict:
+    """逐文件 sha256 + 总摘要。
+
+    给出 `only`（本次运行实际写出的文件清单）时**只对这些文件**建清单：
+    产物清单必须等于本次运行的输出，而不是"目录里恰好有什么"。
+    早期版本 walk 目录，被上一轮崩溃残留的 gate_run_report.json 污染，
+    让确定性门禁误报——教训记录在 NOTICE.md。目录内也不得出现时间戳命名。
+    """
+    if only is not None:
+        paths = [str(x) for x in only]
+    else:
+        paths = []
+        for root, ds, fs in os.walk(outdir):
+            ds[:] = [d for d in ds if d != "__pycache__"]
+            for f in sorted(fs):
+                paths.append(os.path.join(root, f))
     files = []
-    for root, ds, fs in os.walk(outdir):
-        ds[:] = [d for d in ds if d != "__pycache__"]
-        for f in sorted(fs):
-            p = os.path.join(root, f)
-            files.append({
-                "path": os.path.relpath(p, outdir).replace(os.sep, "/"),
-                "bytes": os.path.getsize(p),
-                "sha256": sha256_file(p),
-            })
+    for p in paths:
+        if not os.path.isfile(p):
+            continue
+        files.append({
+            "path": os.path.relpath(p, outdir).replace(os.sep, "/"),
+            "bytes": os.path.getsize(p),
+            "sha256_raw": sha256_file(p),
+            "sha256": sha256_file_normalized(p),
+        })
     files.sort(key=lambda x: x["path"])
-    agg = sha256_bytes(canonical_json(files))
-    return {"files": files, "count": len(files), "outputs_digest": agg}
+    # 归一化摘要**不得**把 sha256_raw 一起序列化进去，否则归一化等于没生效
+    agg = sha256_bytes(canonical_json(
+        [{"path": f["path"], "sha256": f["sha256"]} for f in files]))
+    agg_raw = sha256_bytes(canonical_json(
+        [{"path": f["path"], "sha256": f["sha256_raw"]} for f in files]))
+    return {"files": files, "count": len(files), "outputs_digest": agg,
+            "outputs_digest_raw": agg_raw}
 
 
 def build_receipt(*, experiment_id: str, subject_digest: str, toolchain_commit: str,

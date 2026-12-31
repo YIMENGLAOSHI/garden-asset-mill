@@ -183,6 +183,43 @@ def draw_label(d):
     return draw.dim_label(d)
 
 
+class StepReproducibilityTest(unittest.TestCase):
+    """上游 STEP 导出的两处非几何不确定内容，必须被识别且被中和。"""
+
+    SAMPLE = (b"ISO-10303-21;\nHEADER;\n"
+              b"FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');\n"
+              b"FILE_NAME('Open CASCADE Shape Model','2026-12-31T09:58:52',('Author'),\n"
+              b"#7 = PRODUCT('Open CASCADE STEP translator 7.9 4','7.9 4','',(#8));\nENDSEC;")
+
+    def test_timestamp_and_sequence_normalized(self):
+        n = seal.normalize_step(self.SAMPLE)
+        self.assertIn(b"<timestamp>", n)
+        self.assertIn(b"translator 7.9 <seq>", n)
+        self.assertNotIn(b"2026-12-31", n)
+
+    def test_geometry_payload_untouched(self):
+        n = seal.normalize_step(self.SAMPLE)
+        self.assertIn(b"FILE_DESCRIPTION", n)
+        self.assertIn(b"ENDSEC", n)
+
+    def test_other_sequence_still_detected(self):
+        # 若差异来自几何实体编号变化，归一化不能把它抹掉（否则就是掩盖问题）
+        a = seal.sha256_bytes(seal.normalize_step(b"#1 = ADVANCED_BREP(#2);"))
+        b = seal.sha256_bytes(seal.normalize_step(b"#1 = ADVANCED_BREP(#3);"))
+        self.assertNotEqual(a, b)
+
+    def test_upstream_paired_checksum_is_not_reproducible(self):
+        """上游包自带的 .step.sha256 与文件一致，但文件含墙钟 -> 重生成必失配。"""
+        step = os.path.join(os.path.dirname(DEV), "..", "..", "..",
+                            "DeterminismInteropPack_v0.3", "DeterminismInteropPack_v0.3",
+                            "examples", "generated_output", "gate_assembly.step")
+        if not os.path.isfile(step):
+            self.skipTest("上游包不在本机")
+        raw = io.open(step, "rb").read()
+        self.assertGreater(len(raw), 1000)
+        self.assertRegex(raw, rb"FILE_NAME\([^,]+,'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'")
+
+
 class G5Test(unittest.TestCase):
     def test_fingerprint_unstable_red(self):
         rec = {"schema": "urn:gsis:receipt:v0.1", "receipt_fingerprint": "x" * 64,
