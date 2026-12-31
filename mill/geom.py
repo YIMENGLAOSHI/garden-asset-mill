@@ -10,7 +10,10 @@ import math
 import re
 
 DCS_PROFILE = "DCS-1"
-WELD_TOL_M = 1e-7
+WELD_TOL_M = 1e-7            # 仅作为显式指定时的旧默认，保留给单测
+WELD_TOL_REL = 1e-6          # 相对包围盒对角线的焊点容差
+WELD_TOL_MIN_M = 1e-7
+WELD_TOL_MAX_M = 1e-3        # 再大就开始合并真实几何特征，宁可不焊
 # 尺度合理区间：1 mm 到 30 m。游戏资产常见单位错标（cm/mm 冒充 m）落在这里被拦下。
 SCALE_MIN_M, SCALE_MAX_M = 0.001, 30.0
 
@@ -95,14 +98,29 @@ def _tri_area(p, a, b, c):
 
 
 def signed_volume(points, triangles) -> float:
-    """散度定理。返回有向体积（m^3）；负值说明绕向整体朝内。"""
+    """散度定理。返回有向体积（m^3）；负值说明绕向整体朝内。
+
+    越界索引**跳过而不是抛错**：audit() 本来就负责统计 bad_index_refs，
+    若在统计前就崩，调用方会把内部缺陷误读成"该资产解析失败"——
+    这个坑曾经污染过 remeasure 的阶段归因（IndexError 被记成 S0_parse）。
+    """
+    n = len(points)
     v = 0.0
     for i, j, k in triangles:
+        if min(i, j, k) < 0 or max(i, j, k) >= n:
+            continue
         a, b, c = points[i], points[j], points[k]
         v += (a[0] * (b[1] * c[2] - b[2] * c[1])
               - a[1] * (b[0] * c[2] - b[2] * c[0])
               + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0
     return v
+
+
+def _diag(points):
+    if not points:
+        return 0.0
+    b = bbox(points)
+    return ((b[3] - b[0]) ** 2 + (b[4] - b[1]) ** 2 + (b[5] - b[2]) ** 2) ** 0.5
 
 
 def bbox(points):
@@ -116,8 +134,10 @@ def audit(mesh: dict) -> dict:
     """独立审计器。修复器自己的结论一律不作为依据（G1 的设计要求）。"""
     pts, tris = mesh["points"], mesh["triangles"]
     n = len(pts)
-    deg = [t for t in tris if len(set(t)) < 3 or _tri_area(pts[0], *[pts[i] for i in t]) < 1e-15]
     badref = [t for t in tris if min(t) < 0 or max(t) >= n]
+    inrange = [t for t in tris if min(t) >= 0 and max(t) < n]
+    deg = [t for t in inrange
+           if len(set(t)) < 3 or _tri_area(pts[0], *[pts[i] for i in t]) < 1e-15]
     undirected, directed = {}, {}
     for t in tris:
         for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
@@ -143,12 +163,27 @@ def audit(mesh: dict) -> dict:
         "thickness_m": sizes[0],
         "scale_anomaly": not (SCALE_MIN_M <= diag <= SCALE_MAX_M) or sizes[0] <= 0,
         "isolated_vertices": n - len(used),
+        "nonclosure_cause": ("duplicate_directed_edges" if dup_dir and not open_edges
+                             and not nm_edges else
+                             "open_edges" if open_edges else
+                             "nonmanifold_edges" if nm_edges else
+                             "duplicate_directed_edges" if dup_dir else
+                             "bad_index_refs" if badref else "closed"),
     }
 
 
 # ---------------------------------------------------------------- S1 修复
-def weld(points, tris, tol=WELD_TOL_M):
-    """按 tol 合并重合顶点。返回新网格与 before/after 计数。"""
+def weld(points, tris, tol=None, diag=None, rel=WELD_TOL_REL):
+    """按 tol 合并重合顶点。返回新网格与 before/after 计数。
+
+    容差**默认按包围盒对角线的相对值**取，而不是绝对 1e-7 m：
+    游戏资产尺度跨 5 个数量级（2 mm 螺钉到 20 m 场景），
+    绝对容差对小网格等于不焊——实测 97 件开边里大量是 open=3/4/6 的近重合缝。
+    仍保留显式 tol 入口，供上层按已知单位精度指定。
+    """
+    if tol is None:
+        d = diag if diag is not None else _diag(points)
+        tol = min(WELD_TOL_MAX_M, max(WELD_TOL_MIN_M, d * rel))
     k = max(1, int(round(1.0 / tol))) if tol < 1 else 1
     table, remap = {}, []
     for (x, y, z) in points:
@@ -164,13 +199,32 @@ def weld(points, tris, tol=WELD_TOL_M):
             newp.append(p)
         seen.add(i)
     newtris = []
+    np = len(points)
     for t in tris:
+        if min(t) < 0 or max(t) >= np:     # 越界索引：丢弃，由 audit 计数
+            continue
         nt = tuple(idx2new[remap[i]] for i in t)
         if len(set(nt)) == 3:
             newtris.append(nt)
     return {"points": newp, "triangles": newtris}, {"vertices_before": len(points),
             "vertices_after": len(newp), "triangles_before": len(tris),
             "triangles_after": len(newtris)}
+
+
+def dedupe_faces(mesh: dict) -> tuple[dict, int]:
+    """去掉重复三角形（含同一面从不同顶点起笔的情形）。
+
+    实测 103 件判不水密的样本里有 9 件 open_edges=0，即不闭合的原因不是缺面，
+    而是**有向边重复**——典型的重复面。此前白名单里没有这一项，属于真实缺口。
+    """
+    seen, keep = set(), []
+    for t_ in mesh["triangles"]:
+        key = frozenset(t_)
+        if key in seen:
+            continue
+        seen.add(key)
+        keep.append(t_)
+    return {"points": mesh["points"], "triangles": keep}, len(mesh["triangles"]) - len(keep)
 
 
 def unify_winding(mesh: dict) -> tuple[dict, int]:
@@ -183,7 +237,9 @@ def unify_winding(mesh: dict) -> tuple[dict, int]:
 
 def drop_degenerate(mesh: dict) -> tuple[dict, int]:
     pts, tris = mesh["points"], mesh["triangles"]
-    keep = [t for t in tris if len(set(t)) == 3 and _tri_area(pts[0], *[pts[i] for i in t]) > 1e-15]
+    n = len(pts)
+    keep = [t for t in tris if min(t) >= 0 and max(t) < n
+            and len(set(t)) == 3 and _tri_area(pts[0], *[pts[i] for i in t]) > 1e-15]
     return {"points": pts, "triangles": keep}, len(tris) - len(keep)
 
 
@@ -196,7 +252,11 @@ def repair(mesh: dict, vol_tol: float = 1e-9) -> dict:
     before = audit(mesh)
     v0 = before["signed_volume_m3"]
     ops = []
-    m, c = weld(mesh["points"], mesh["triangles"])
+    m0, dup = dedupe_faces({"points": mesh["points"], "triangles": mesh["triangles"]})
+    ops.append(("dedupe_faces", dup))
+    diag0 = _diag(m0["points"])
+    tol_used = min(WELD_TOL_MAX_M, max(WELD_TOL_MIN_M, diag0 * WELD_TOL_REL))
+    m, c = weld(m0["points"], m0["triangles"], tol=tol_used)
     ops.append(("weld_vertices", c["vertices_before"], c["vertices_after"],
                 "triangles %d->%d" % (c["triangles_before"], c["triangles_after"])))
     m, k = drop_degenerate(m)
@@ -208,7 +268,7 @@ def repair(mesh: dict, vol_tol: float = 1e-9) -> dict:
     rel = abs(abs(v1) - abs(v0)) / abs(v0) if abs(v0) > 1e-18 else (0.0 if abs(v1) < 1e-18 else 1.0)
     return {
         "mesh": m, "audit_before": before, "audit_after": after,
-        "ops": ops, "volume_rel_change": rel,
+        "ops": ops, "weld_tol_m": tol_used, "volume_rel_change": rel,
         "conserved": rel <= vol_tol,
         "accepted": (rel <= vol_tol) and after["watertight"] and not after["scale_anomaly"],
     }

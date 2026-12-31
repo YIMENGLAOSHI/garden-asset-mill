@@ -181,10 +181,15 @@ def read_gltf(path: str) -> dict:
         raise ValueError("未支持的 componentType %d" % a["componentType"])
 
     pts, tris, off = [], [], 0
-    for prim in [p for m in gltf.get("meshes", []) for p in m.get("primitives", [])]:
+    _ms = [m for m in gltf.get("meshes", []) if isinstance(m, dict)]
+    for prim in [p for m in _ms for p in (m.get("primitives") or [])
+                 if isinstance(p, dict)]:
         if "POSITION" not in prim.get("attributes", {}) or "indices" not in prim:
             continue
-        pos = acc(prim["attributes"]["POSITION"])
+        attrs = prim.get("attributes")
+        if not isinstance(attrs, dict) or not isinstance(prim.get("indices"), int):
+            continue
+        pos = acc(attrs["POSITION"])
         idx = acc(prim["indices"])
         if pos is None or idx is None:      # sparse accessor：不支持，跳过而不是猜
             continue

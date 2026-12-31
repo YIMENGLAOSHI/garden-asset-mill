@@ -13,8 +13,8 @@
     "priority": {"type": "integer", "minimum": 0, "maximum": 1000},
     "op": {
       "type": "string",
-      "enum": ["fit_prismatic_boxes", "fit_revolved_profile", "fit_cylinder_proxy",
-               "reject_not_parametric"],
+      "enum": ["fit_prismatic_boxes", "fit_holed_prism", "fit_revolved_profile",
+               "fit_cylinder_proxy", "reject_not_parametric"],
       "description": "已注册算子名。规则只能组合已审计算子，不得在 JSON 里发明新几何行为。"
     },
     "applies_when": {

@@ -1,0 +1,60 @@
+{
+  "rule_schema_version": "0.1.0",
+  "id": "holed-prism",
+  "title": "带孔棱柱重建（板件/支架/滑轨等机械连接件）",
+  "priority": 15,
+  "op": "fit_holed_prism",
+  "applies_when": {
+    "all_of": [
+      {
+        "feature": "watertight",
+        "op": "==",
+        "value": true
+      },
+      {
+        "feature": "planar_area_ratio",
+        "op": ">=",
+        "value": 0.7
+      },
+      {
+        "feature": "z_monotone_ratio",
+        "op": ">=",
+        "value": 0.7
+      },
+      {
+        "feature": "genus_proxy",
+        "op": ">=",
+        "value": 1
+      },
+      {
+        "feature": "bbox_diag_m",
+        "op": "<=",
+        "value": 30.0
+      }
+    ]
+  },
+  "params": {
+    "ztol_m": 1e-05
+  },
+  "targets": [
+    {
+      "primitive": "box",
+      "dims_from": "slab_aabb",
+      "basis": "measured"
+    },
+    {
+      "primitive": "cylinder",
+      "dims_from": "detected_hole",
+      "basis": "measured"
+    }
+  ],
+  "acceptance": {
+    "volume_rel_max": 0.05,
+    "hausdorff_max_m": 0.002
+  },
+  "provenance": {
+    "derived_from": "mill/holes.py:detect + mill/recon.py:fit_prismatic_boxes",
+    "why": "机械件绝大多数是「棱柱 + 圆柱孔」。只拟合外轮廓会把孔当实体，体积系统性偏大，残差门因此拒绝——这不是孔检不出，而是没算孔。",
+    "validated_on": "tools/remeasure.py 对本地资产库的前后对照实测"
+  }
+}

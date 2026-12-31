@@ -27,7 +27,10 @@ def features(mesh: dict, audit: dict) -> dict:
     pts, tris = mesh["points"], mesh["triangles"]
     areas, ax_area, oblique_area = [], 0.0, 0.0
     total = 0.0
+    np = len(pts)
     for t in tris:
+        if min(t) < 0 or max(t) >= np:
+            continue
         a, b, c = pts[t[0]], pts[t[1]], pts[t[2]]
         ux, uy, uz = (q - r for q, r in zip(b, a))
         vx, vy, vz = (q - r for q, r in zip(c, a))
@@ -84,15 +87,27 @@ def op_cylinder_proxy(mesh, params):
     return {"kind": "cylinder", "radius_m": d / 2.0, "height_m": h}
 
 
+def op_holed_prism(mesh, params):
+    """带孔棱柱：叠层外轮廓 + 圆柱孔。孔来自 mill/holes.py 的可判定检出。"""
+    from mill import holes
+    from mill.geom import bbox
+    from mill.recon import fit_prismatic_boxes
+    bb = bbox(mesh["points"])
+    boxes = fit_prismatic_boxes(mesh, params.get("ztol_m", 1e-5))
+    hs = holes.detect(mesh, bb)
+    return {"kind": "holed_boxes", "boxes": boxes, "holes": hs}
+
+
 def op_reject(mesh, params):
     return {"kind": "none", "reason": params.get("reason", "无适用规则")}
 
 
 OPS = {
     "fit_prismatic_boxes": op_prismatic,
+    "fit_holed_prism": op_holed_prism,
     "fit_cylinder_proxy": op_cylinder_proxy,
     "reject_not_parametric": op_reject,
-    "fit_revolved_profile": None,     # 已声明但未实现：加载时会拒绝引用它的规则
+    "fit_revolved_profile": None,     # 已声明未实现：加载时会拒绝引用它的规则
 }
 
 

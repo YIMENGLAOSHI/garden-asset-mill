@@ -110,7 +110,28 @@ def _pt_box_dist(p, b) -> float:
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 
 
-def measure_residual(mesh: dict, boxes: list, sample: int = 4000) -> dict:
+def _hole_vol_m3(boxes, holes_):
+    """孔只在其 z 区间与某叠层相交的那段计入体积，避免把不存在的孔也算掉。"""
+    import math
+    tot = 0.0
+    for h in holes_:
+        r = h["radius_m"]
+        ai = "XYZ".index(h["axis"])
+        for b in boxes:
+            lo = max(h["z0"], b["z0"])
+            hi = min(h["z1"], b["z1"])
+            if hi - lo <= 0:
+                continue
+            # 圆心必须落在该叠层的截面内，否则孔不属于这块
+            cx, cy = h["center"]
+            if ai == 2 and not (b["x0"] - 1e-9 <= cx <= b["x1"] + 1e-9
+                                and b["y0"] - 1e-9 <= cy <= b["y1"] + 1e-9):
+                continue
+            tot += math.pi * r * r * (hi - lo)
+    return tot
+
+
+def measure_residual(mesh: dict, boxes: list, sample: int = 4000, holes_: list = None) -> dict:
     """重建实体 vs 原网格的双向残差。全量点在大规模网格上按等距抽样并如实标注。"""
     from mill.geom import signed_volume
     pts = mesh["points"]
@@ -120,13 +141,21 @@ def measure_residual(mesh: dict, boxes: list, sample: int = 4000) -> dict:
 
     vm = abs(signed_volume(pts, mesh["triangles"]))
     vb = sum(_box_vol(b) for b in boxes)
-    vol_rel = abs(vb - vm) / vm if vm > 1e-18 else (0.0 if vb < 1e-18 else 1.0)
+    hv = _hole_vol_m3(boxes, holes_ or [])
+    vb_net = vb - hv
+    def _rel(v):
+        return abs(v - vm) / vm if vm > 1e-18 else (0.0 if v < 1e-18 else 1.0)
+    vol_rel_solid = _rel(vb)
+    vol_rel = _rel(vb_net)          # 采用"外轮廓减孔"的净体积作为判据
 
     d_out = max([min([_pt_box_dist(p, b) for b in boxes], default=float("inf"))
                  for p in sub], default=0.0)
     # 低估由 d_out 抓，高估由 vol_rel 抓（叠层包围盒只会包住原网格，不会内缩）。
     return {
-        "volume_mesh_m3": vm, "volume_boxes_m3": vb, "volume_rel": vol_rel,
+        "volume_mesh_m3": vm, "volume_boxes_m3": vb,
+        "volume_holes_m3": hv, "volume_boxes_net_m3": vb_net,
+        "volume_rel": vol_rel, "volume_rel_solid_no_holes": vol_rel_solid,
+        "holes_used": len(holes_ or []),
         "hausdorff_mesh_to_boxes_m": d_out,
         "box_count": len(boxes),
         "sampled_vertices": sampled, "vertices_used": len(sub),
