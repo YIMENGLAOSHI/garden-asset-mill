@@ -303,7 +303,7 @@ def build(assets, outdir, per_asset=8):
         if path.lower().endswith((".usda", ".usd")):
             sc = geom.parse_usda_scene(path)
         else:
-            src = formats.load(path)
+            src = formats.load_welded(path)
             if not src.get("triangles"):
                 continue
             mpu = src.get("meters_per_unit") or 1.0

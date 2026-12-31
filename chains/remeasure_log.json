@@ -27,6 +27,22 @@
       "result": "开边降到 0，但残留 nonmanifold_edges 4719 条（源网格自带）→ 仍不水密",
       "self_bug_fixed": "thicken_shell 点循环漏放原始顶点，导致内壳索引全部越界、面被 repair 丢弃（表现为“加厚无效”）",
       "not_done": "不做非流形修复；不为此放宽水密判据"
+    },
+    {
+      "date": "2026-12-31",
+      "change": "新增 formats.load_welded（trimesh 后端，共享顶点索引）；make_mfg_pack 真实资产分支改走它",
+      "why": "STL 不存顶点索引，读回必是三角形汤；float32 让本应重合的角点有尾数差，而 geom.weld 容差下限 1e-7 m 太苛刻 → 江户城 158 件判 0 件水密。同一批文件 trimesh 按坐标位数合并后 40/40 水密。判定不能建立在格式假象上",
+      "retraction": "撤回‘19736 件全部水密’的表述：该判定做在 MeshFix 内存数组上，未通过交付文件复验；以交付形态复审结果为准",
+      "verified_result": {
+        "atlas_parts": 158,
+        "machining_grade": 126,
+        "proxy_grade": 27,
+        "illustrative_open": 4,
+        "unchecked": 1,
+        "scale": "1:100，依据 README 声明全高约59m 与实测 59.12m 吻合",
+        "total_solidified_components": 19736,
+        "dropped_fragments": 120
+      }
     }
   ]
 }

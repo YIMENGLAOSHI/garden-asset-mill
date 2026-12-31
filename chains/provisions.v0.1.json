@@ -48,9 +48,10 @@
       "kind": "python",
       "module": "trimesh",
       "chains": [
+        "C10",
+        "C11",
         "C2",
-        "C3",
-        "C10"
+        "C3"
       ],
       "purpose": "专有/少见格式回退后端（fbx/3ds/dae 等，受 pyassimp 限制）",
       "install": "python -m pip install trimesh",
@@ -226,6 +227,30 @@
       "purpose": "本地私有资产入口（含自行下载的解包模型）",
       "install": "自建目录并放入文件；本目录已 gitignore，永不入库",
       "blocking": false
+    },
+    {
+      "id": "pymeshfix",
+      "kind": "python",
+      "module": "pymeshfix",
+      "chains": [
+        "C11"
+      ],
+      "purpose": "CGAL MeshFix：真实单面壳/破洞网格实体化",
+      "install": "python -m pip install pymeshfix",
+      "blocking": true
+    },
+    {
+      "id": "trimesh-welded-loader",
+      "kind": "python",
+      "module": "trimesh",
+      "chains": [
+        "C9",
+        "C10",
+        "C11"
+      ],
+      "purpose": "真实资产加载必须共享顶点索引（STL 无索引，float32 尾数差会让自建 weld 判不出水密）",
+      "install": "python -m pip install trimesh",
+      "blocking": true
     }
   ]
 }

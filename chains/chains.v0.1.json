@@ -422,6 +422,54 @@
       "tests": [
         "tests/test_intake_guard.py"
       ]
+    },
+    {
+      "id": "C11-real-asset-solidify",
+      "title": "真实下载的第三方模型（glTF/FBX/OBJ/STL）→ 逐连通体 MeshFix 实体化 → 加工图",
+      "input_formats": [
+        "gltf",
+        "glb",
+        "obj",
+        "stl",
+        "fbx",
+        "ply"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S4",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/solidfix.py",
+        "tools/solidify_parts.py",
+        "mill/formats.py:load_welded",
+        "tools/make_mfg_pack.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12",
+        "parts_manifest"
+      ],
+      "license_precondition": "按来源许可分轨：CC0/CC BY 可入库并署名；‘禁止素材再分发’类（BOOTH 多数）强制 internal_only，文件只放 intake_local/，永不进仓",
+      "provenance": {
+        "derived_from": "用户下载 BOOTH 免费日本建筑模型并给出 README 声明尺寸",
+        "why": "真实资产几乎都是单面壳+破洞，缺实体化则整条链对游戏资产无效",
+        "validated_on": "EdoCastle.glb 69万面 → 158 代表件（126 加工级）"
+      },
+      "status": "implemented",
+      "evidence": "江户城：168 节点 → 19736 连通体实体化（丢弃 120 已记账）；1:100 出 158 页 A3 + 158 DXF，代级 126 加工/27 代理/4 开壳/1 未校核；严岛大鸟居 57 连通体 → 53 件全水密；Commons 两条真鸟居均修复至水密",
+      "tests": [
+        "tests/test_gates.py"
+      ]
     }
   ]
 }
