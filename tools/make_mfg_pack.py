@@ -391,10 +391,19 @@ if __name__ == "__main__":
     a = ap.parse_args()
     fs = expand(a.assets)
     print("输入 %d 个模型" % len(fs))
+    if not fs:
+        # 实测踩过：路径写错时这里会安静地产出一个 0 页 PDF 并返回成功。
+        # 空交付物不是交付，必须失败退出。
+        print("失败：输入展开后没有任何可处理的模型文件")
+        raise SystemExit(4)
     idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset)
     g = {}
     for it in idx:
         for q in it["parts"]:
             g[q["grade"]] = g.get(q["grade"], 0) + 1
-    print("图纸 %d 页 / DXF %d 个 -> %s" % (sum(i["drawn"] for i in idx), nd, pdfp))
+    ns = sum(i["drawn"] for i in idx)
+    if ns == 0:
+        print("失败：解析到模型但一页图纸都没出（网格全部为空或被拒绝）")
+        raise SystemExit(5)
+    print("图纸 %d 页 / DXF %d 个 -> %s" % (ns, nd, pdfp))
     print("代级分布:", g or "-")

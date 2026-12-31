@@ -175,8 +175,11 @@
         "C5"
       ],
       "purpose": "可选：更高品质的效果渲染（缺则用本仓零依赖光栅器）",
-      "install": "安装 Blender",
-      "blocking": false
+      "install": "已安装 Blender 4.3.2 便携包，官方 md5 7c6647cbc2edcac5aeee86bd605190c0 校验一致",
+      "blocking": false,
+      "paths": [
+        "D:\\github-music\\bin\\blender\\blender-4.3.2-windows-x64\\blender.exe"
+      ]
     },
     {
       "id": "garden-adapter-core",
