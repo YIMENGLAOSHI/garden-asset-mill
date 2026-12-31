@@ -60,3 +60,53 @@ python -m unittest discover -s tests -p "test_*.py"
   但 `max_acceleration=1.6 m/s²` 从 0.8 m/s 停住实际需要 0.20 m／500 ms。G3 判红，不自行改数。
 - 图纸产物因来源包未声明许可，G0 判红 → **仅限本地参考，不得分发**。
 - 参数化重建的适用域是棱柱类零件；非棱柱件由 G2 残差退回并给出量化理由。
+
+
+## 与 score-universal-ir 的对照：要不要训练 / 权重 / 约束
+
+结论先说：**主链不需要训练权重，但需要它已有的那四样东西。**
+下表每条都是从 `score-universal-ir` 直接搬过来的机制，不是类比。
+
+| ScoreIR 里的东西 | 本仓落点 | 解决什么 |
+|---|---|---|
+| `rules/*.json` + `schema/rule.schema.json` | `rules/` + `schema/rule.v0.1.schema.json` | 规则即数据：新零件族加 JSON，不改代码；但只能组合已注册算子 |
+| `scoreir/ai_output_guard.py` | `mill/guard.py` | 生成物**形态**先过关：散文结论、markdown 围栏、`<EV:>` 残留、自称"我已成功"、无出处数字、偷改阈值，一律拒 |
+| `scoreir/calibration.py` | `mill/calib.py` | 标定前审四个前提；任一不成立，标定是在**制造误差**而不是修正误差 |
+| `meta_audit` + `mutation` | `mill/mutation.py` | 12 个故障注入算子，判据响应率必须 100%，否则那条门禁形同虚设 |
+| `models/split_asap.py` | `models/split.py` | 按来源分层 + 按目录分组 + 固定 seed + 相对路径清单入 sha256 台账 |
+| `corpus/expand.py` | `corpus/export.py` + `mill/license.py` | 逐模型许可（glTF `asset.copyright` 与同目录 LICENSE/README 的本地字节证据） |
+
+### 训练实测（不是意见）
+
+```
+语料 133 条（许可闸门后）  划分 99/34，跨集泄漏 0，清单重建一致 True
+零依赖逻辑回归（确定性零初始化，不含随机数）
+  val AUC = 1.0000   accuracy = 1.0000
+  单特征消融 planar_area_ratio AUC = 0.9107
+  前提审计：val 正例 6 / 负例 28 < 30  ->  calibratable = false
+判定：权重不接入主链。
+```
+
+三点要坦白：
+
+1. `AUC=1.0` 是**小样本假象**，不是模型强。我用自己写的 `calib.py` 审自己的模型，
+   它给了 `calibratable=false`，所以 `rules.prismatic_score` 保持 0、不进判定。
+2. 单几何特征已经 0.91，说明**可重建性是几何事实**，用平面占比 + 残差门禁就能定，
+   学出来的东西没有超过"直接量"。
+3. 真要接权重，前置条件是扩语料到正负各 ≥30 并让它显著超过消融基线；
+   这一步做不做，取决于资产库里非棱柱件的占比（实测只有 ~16-26% 能棱柱化），
+   那是 S2 的算法适用域问题，训练解决不了。
+
+## 本地资产库（全部落盘，不依赖在线接口）
+
+| 目录 | 规模 | 内容 |
+|---|---|---|
+| `asset-libraries/assimp-testmodels` | 844 文件 137 MB | gltf/obj/fbx/lwo/mdl/3ds 等多格式测试集 |
+| `asset-libraries/gltf-khronos` | 2646 文件 1.45 GB | 224 gltf + 129 glb，引擎就绪 |
+| `asset-libraries/gltf-old` | 1755 文件 1.70 GB | 230 gltf + 93 glb |
+| `asset-libraries/trimesh-models` | 97 件解析 | obj/stl/ply 通用件（抽样许可全为 CC-BY-NC，不入语料） |
+| `asset-libraries/scad3dlib` | 66 `.scad` | 参数化 CAD 库（需 OpenSCAD 求值，只登记不解析） |
+| `garden-sand3d-adapter/_dl/s3d_samples` | 319 `.usda` | 游戏资产库（根目录无许可声明） |
+
+许可判定是**逐模型**的：Khronos 140 件里 96 件（CC0 + CC-BY-4.0）放行、17 件 CC-BY-NC 拒绝。
+FBX/LWO/MDL/3DS/DAE/BLEND 等专有格式在 `mill/formats.py` 的 `REGISTERED_ONLY` 里**只登记不解析**。
