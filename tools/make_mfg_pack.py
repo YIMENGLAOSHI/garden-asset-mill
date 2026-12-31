@@ -144,6 +144,12 @@ def sheet(c, pp, asset, idx, total, stamp):
     c.setFont(FONT, 13)
     c.drawString(M + 10, H - M - 22, "零 件 加 工 图    %s   %s" % (pp["no"], pp["name"]))
     c.setFont(FONT, 8.2)
+    if pp.get("code"):
+        c.setFillColor(colors.HexColor("#0b3d91"))
+        c.setFont(FONT, 15)
+        c.drawString(W - M - 300, H - M - 30, "图号  %s" % pp["code"])
+        c.setFont(FONT, 8.2)
+        c.setFillColor(colors.black)
     c.drawString(M + 10, H - M - 37,
                  "来源资产：%s    子网格 %d/%d    输入指纹 %s"
                  % (asset[:66], idx, total, stamp))
@@ -289,7 +295,10 @@ def gbt(nominal):
     return t if t is not None else 0.0
 
 
-def build(assets, outdir, per_asset=8):
+CODES = {}
+
+
+def build(assets, outdir, per_asset=8, codes=None):
     """一个 PDF 图册（每零件一页）+ 每零件一个 DXF。"""
     os.makedirs(outdir, exist_ok=True)
     pdfp = os.path.join(outdir, "加工图册.pdf")
@@ -321,6 +330,8 @@ def build(assets, outdir, per_asset=8):
             p = part_from_submesh(m["name"], {"points": m["points"],
                                               "triangles": m["triangles"]}, gi, "待指定")
             p["src_sha256"] = stamp
+            if codes:
+                p["code"] = codes.get(os.path.basename(path), "")
             made.append(p)
             sheet(c, p, name, i, len(sc["meshes"]), stamp)
             ents = draw.dxf_poly([(0, 0), (p["L"], 0), (p["L"], p["W"]), (0, p["W"])],
@@ -388,7 +399,9 @@ if __name__ == "__main__":
     ap.add_argument("--assets", nargs="+", required=True, help="模型文件或目录")
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--per-asset", type=int, default=8)
+    ap.add_argument("--codes", default="", help="codes.json：文件名→图号，印上图签")
     a = ap.parse_args()
+    codes = json.load(open(a.codes, encoding="utf-8")) if a.codes else None
     fs = expand(a.assets)
     print("输入 %d 个模型" % len(fs))
     if not fs:
@@ -396,7 +409,7 @@ if __name__ == "__main__":
         # 空交付物不是交付，必须失败退出。
         print("失败：输入展开后没有任何可处理的模型文件")
         raise SystemExit(4)
-    idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset)
+    idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset, codes=codes)
     g = {}
     for it in idx:
         for q in it["parts"]:
