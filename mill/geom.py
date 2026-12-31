@@ -68,6 +68,176 @@ def parse_usda(path: str) -> dict:
     }
 
 
+_POINT_DECL = re.compile(
+    r"(?:uniform\s+|custom\s+)?(?:point3f|point3d|float3|double3)\[\]\s+points\s*=\s*\[(.*?)\]",
+    re.S)
+_FVC = re.compile(r"(?:int|uniform int)\[\]\s+faceVertexCounts\s*=\s*\[([^\]]*)\]")
+_FVI = re.compile(r"(?:int|uniform int)\[\]\s+faceVertexIndices\s*=\s*\[([^\]]*)\]")
+_MESH_HDR = re.compile(
+    r'def\s+Mesh\s+"?([A-Za-z0-9_:./-]+)"?\s*(?:\([^)]*\))?\s*\{')
+_TRANSLATE = re.compile(r"(?:double3|float3)\s+xformOp:translate\s*=\s*\(([^)]*)\)")
+_ORIENT = re.compile(r"(?:quat4f|quat4d|quatf|quatd)\s+xformOp:orient\s*=\s*\(([^)]*)\)")
+_SCALE = re.compile(r"(?:double3|float3)\s+xformOp:scale\s*=\s*\(([^)]*)\)")
+
+
+def _nums(s):
+    return [float(x) for x in re.split(r"[,\s]+", s.strip()) if x]
+
+
+def _quat_rot(q):
+    """(x,y,z,w) -> 3x3 旋转矩阵（与 USDA 约定一致）。"""
+    x, y, z, w = q
+    return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+
+def _brace_depths(txt):
+    """返回每个字符位置的花括号深度（跳过引号内内容，够用于 ASCII USDA）。"""
+    depth = 0
+    out = [0] * len(txt)
+    inq = None
+    for k, ch in enumerate(txt):
+        out[k] = depth
+        if inq:
+            if ch == inq:
+                inq = None
+            continue
+        if ch in ('"', "'"):
+            inq = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+    return out
+
+
+_PRIM = re.compile(r'def\s+(Xform|Mesh|Scope|Material|Shader|bindTransform)\s+"?([^"\s(]+)"?'
+                   r'\s*(?:\(([^()]*)\))?\s*\{?')
+_TR = re.compile(r"(?:double3|float3)\s+xformOp:translate\s*=\s*\(([^)]*)\)")
+_QT = re.compile(r"(?:quat[4]?f|quat[4]?d)\s+xformOp:orient\s*=\s*\(([^)]*)\)")
+_SC = re.compile(r"(?:double3|float3)\s+xformOp:scale\s*=\s*\(([^)]*)\)")
+
+
+def parse_usda_scene(path, max_meshes=128):
+    """按**祖先链**解析 USDA 场景里的全部 Mesh prim。
+
+    关键教训：早期实现用"向后找最近的 xformOp:translate"给子网格加变换，
+    那实际抓到的是**兄弟节点**的平移，于是椅子被拆散到各处、三视图互不对应
+    （独立视觉复核当场判为"无法辨认"）。现改为花括号深度栈，只继承祖先 Xform。
+    """
+    with open(path, encoding="utf-8", errors="replace") as f:
+        txt = f.read()
+    mup = re.search(r'upAxis\s*=\s*"([^"]+)"', txt)
+    mpu = re.search(r"metersPerUnit\s*=\s*([-\d.eE+]+)", txt)
+    prim = re.search(r'defaultPrim\s*=\s*"([^"]+)"', txt)
+    doc = re.search(r'doc\s*=\s*"([^"]+)"', txt)
+    depths = _brace_depths(txt)
+
+    prims = []
+    for m in _PRIM.finditer(txt):
+        prims.append({"kind": m.group(1), "name": m.group(2), "meta": m.group(3) or "",
+                      "pos": m.start(), "depth": depths[m.start()]})
+
+    meshes = []
+    for pi, pr in enumerate(prims):
+        if pr["kind"] != "Mesh":
+            continue
+        # 祖先链：深度递增的最近若干 prim
+        chain, want = [], pr["depth"]
+        for q in range(pi - 1, -1, -1):
+            a = prims[q]
+            if a["kind"] != "Xform":
+                continue
+            if a["depth"] == want - 1:
+                chain.append(a)
+                want = a["depth"]
+                if want <= 0:
+                    break
+        chain.reverse()
+
+        body_start = txt.index("{", pr["pos"]) + 1 if "{" in txt[pr["pos"]:pr["pos"] + 120] else None
+        if body_start is None:
+            continue
+        d, i2 = 1, body_start
+        while i2 < len(txt) and d:
+            if txt[i2] == "{":
+                d += 1
+            elif txt[i2] == "}":
+                d -= 1
+            i2 += 1
+        body = txt[body_start:i2]
+
+        pm, cm, im = _POINT_DECL.search(body), _FVC.search(body), _FVI.search(body)
+        if not (pm and cm and im):
+            continue
+        pts = [tuple(_nums(x)) for x in re.findall(r"\(([^()]*)\)", pm.group(1))
+               if len(_nums(x)) == 3]
+        counts = [int(v) for v in cm.group(1).replace(",", " ").split()]
+        idxs = [int(v) for v in im.group(1).replace(",", " ").split()]
+        tris, o = [], 0
+        for c in counts:
+            face = idxs[o:o + c]
+            o += c
+            for k in range(1, len(face) - 1):
+                tris.append((face[0], face[k], face[k + 1]))
+        if not pts or not tris:
+            continue
+
+        M = [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]
+        T = [0.0, 0.0, 0.0]
+        for anc in chain:
+            seg = anc["meta"] + txt[anc["pos"]:anc["pos"] + 400]
+            tr = _TR.findall(seg)
+            qr = _QT.findall(seg)
+            scl = _SC.findall(seg)
+            if qr and len(qr[-1]) == 4:
+                R = _quat_rot(_nums(qr[-1]))
+                M = [[sum(R[a][k] * M[k][b] for k in range(3)) for b in range(3)]
+                     for a in range(3)]
+            if tr:
+                v = _nums(tr[-1])
+                if len(v) == 3:
+                    T = [T[0] + v[0], T[1] + v[1], T[2] + v[2]]
+            if scl and len(_nums(scl[-1])) == 3:
+                s = _nums(scl[-1])
+                M = [[M[0][0] * s[0], M[0][1] * s[1], M[0][2] * s[2]],
+                     [M[1][0] * s[0], M[1][1] * s[1], M[1][2] * s[2]],
+                     [M[2][0] * s[0], M[2][1] * s[1], M[2][2] * s[2]]]
+        out = []
+        for (x, y, z) in pts:
+            out.append((M[0][0] * x + M[0][1] * y + M[0][2] * z + T[0],
+                        M[1][0] * x + M[1][1] * y + M[1][2] * z + T[1],
+                        M[2][0] * x + M[2][1] * y + M[2][2] * z + T[2]))
+        meshes.append({"name": pr["name"], "points": out, "triangles": tris,
+                       "translate": T})
+        if len(meshes) >= max_meshes:
+            break
+    return {"meshes": meshes,
+            "up_axis_src": mup.group(1) if mup else "Z",
+            "meters_per_unit": float(mpu.group(1)) if mpu else 1.0,
+            "prim": prim.group(1) if prim else "",
+            "doc": doc.group(1) if doc else "",
+            "rigid_body": "PhysicsRigidBodyAPI" in txt,
+            "double_sided": bool(re.search(r"doubleSided\s*=\s*1", txt))}
+
+
+def merge_scene(src, max_prims=None, max_tris=1200000):
+    """把场景内全部网格合成一个三角网（各自已带世界变换）。"""
+    pts, tris, off = [], [], 0
+    ms = src["meshes"] if max_prims is None else src["meshes"][:max_prims]
+    for m in ms:
+        if off + len(m["triangles"]) > max_tris:
+            break
+        pts.extend(m["points"])
+        tris.extend((a + off, b + off, c + off) for a, b, c in m["triangles"])
+        off += len(m["points"])
+    return {"points": pts, "triangles": tris, "up_axis_src": src["up_axis_src"],
+            "meters_per_unit": src["meters_per_unit"], "prim": src.get("prim", ""),
+            "doc": src.get("doc", ""), "sub_meshes": len(ms)}
+
+
+
 def to_dcs1(src: dict) -> dict:
     """源坐标 -> DCS-1。up=Z 时为恒等；up=Y（Unity/UE 风格）时 (x,y,z)->(x,-z,y)。
 
