@@ -294,7 +294,7 @@ def build(assets, outdir, per_asset=8):
     os.makedirs(outdir, exist_ok=True)
     pdfp = os.path.join(outdir, "加工图册.pdf")
     c = canvas.Canvas(pdfp, pagesize=(1190.6, 841.9))
-    index, dxf_count = [], 0
+    index, dxf_count, gi = [], 0, 0
     for path in assets:
         name = os.path.basename(path)
         # 旧版这里写死 parse_usda_scene，于是 make_mfg_pack 只吃 USDA：
@@ -315,8 +315,11 @@ def build(assets, outdir, per_asset=8):
         stamp = seal.sha256_file(path)[:12]
         made = []
         for i, m in enumerate(sc["meshes"][:per_asset], 1):
+            # 件号必须整册唯一：旧版用资产内序号，单网格资产全部得到 MP-01，
+            # 一册 21 页里 21 个 MP-01，图纸等于没编号。
+            gi += 1
             p = part_from_submesh(m["name"], {"points": m["points"],
-                                             "triangles": m["triangles"]}, i, "待指定")
+                                              "triangles": m["triangles"]}, gi, "待指定")
             p["src_sha256"] = stamp
             made.append(p)
             sheet(c, p, name, i, len(sc["meshes"]), stamp)
@@ -332,7 +335,8 @@ def build(assets, outdir, per_asset=8):
                                   "%s  %s  材料:%s  孔%d处"
                                   % (p["no"], p["name"], p["material"], len(p["holes"])),
                                   "TEXT")
-            dp = os.path.join(outdir, "%s_%s.dxf" % (stamp, p["no"]))
+            slug = "".join(ch for ch in p["name"] if ch.isalnum() or ch in "-_")[:18]
+            dp = os.path.join(outdir, "%s_%s_%s.dxf" % (stamp, p["no"], slug))
             io.open(dp, "w", encoding="utf-8").write(
                 "\n".join(draw.dxf_header(["OUTLINE", "HOLE", "DIM", "TEXT", "CENTER"])
                           + ents + ["0", "ENDSEC", "0", "EOF"]) + "\n")
