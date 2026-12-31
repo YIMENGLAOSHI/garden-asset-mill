@@ -281,7 +281,8 @@ def repo_commit() -> str:
 # ---------------------------------------------------------------- gate 运行
 def run_gate(outdir: str, dev_path: str) -> dict:
     os.makedirs(outdir, exist_ok=True)
-    dev = json.load(open(dev_path, encoding="utf-8"))
+    with open(dev_path, encoding="utf-8") as f:
+        dev = json.load(f)
     dev_sealed, ir_sha, ofp = seal.ir_selfhash(dev)
     stamp = ir_sha[:12]
 
@@ -292,11 +293,12 @@ def run_gate(outdir: str, dev_path: str) -> dict:
         files.extend(emit_part(q, outdir, reg, stamp).values())
     files.append(emit_bom(parts, dev, outdir, stamp))
     files.append(emit_joblist(parts, dev, outdir, stamp))
-    json.dump(dev_sealed, open(os.path.join(outdir, "device_ir.sealed.json"), "w",
-                               encoding="utf-8"), ensure_ascii=False, indent=1)
+    with open(os.path.join(outdir, "device_ir.sealed.json"), "w",
+                 encoding="utf-8") as f:
+        json.dump(dev_sealed, f, ensure_ascii=False, indent=1)
     scene = build_scene_ir(parts, dev)
-    json.dump(scene, open(os.path.join(outdir, "scene_ir.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=1)
+    with open(os.path.join(outdir, "scene_ir.json"), "w", encoding="utf-8") as f:
+        json.dump(scene, f, ensure_ascii=False, indent=1)
     step = emit_step(parts, outdir)
     files += step["files"]
 
@@ -384,8 +386,8 @@ def run_asset(path: str, outdir: str) -> dict:
            "boxes": boxes, "residual": resid,
            "gates": {"G0": gates.g0_license(g0), "G1": gates.g1_geometry(rep),
                      "G2": rg}}
-    json.dump(out, open(os.path.join(outdir, "asset_report.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=1, default=str)
+    with open(os.path.join(outdir, "asset_report.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1, default=str)
     return out
 
 
@@ -419,8 +421,8 @@ def run_library(root: str, maxn: int, size_cap: int, outdir: str) -> dict:
                      "residual_surf_m": r["residual"]["hausdorff_mesh_to_boxes_m"],
                      "G1": r["gates"]["G1"]["pass_"], "G2": r["gates"]["G2"]["pass"]})
     stat["rows"] = rows
-    json.dump(stat, open(os.path.join(outdir, "library_stats.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=1)
+    with open(os.path.join(outdir, "library_stats.json"), "w", encoding="utf-8") as f:
+        json.dump(stat, f, ensure_ascii=False, indent=1)
     return stat
 
 
@@ -457,11 +459,12 @@ def main():
             print("  %s %s %s" % (k, "PASS" if ok else "RED", "; ".join(v["reasons"][:2])[:120]))
         print("  产物 %d 个，STEP=%s，输出摘要 %s"
               % (o["outputs"]["count"], len(o["step"]["files"]), o["outputs"]["outputs_digest"][:12]))
-        json.dump({k: o[k] for k in ("stamp", "ir_sha256", "order_fingerprint", "gates",
-                                     "mech", "outputs", "step", "dim_registry", "parts",
-                                     "receipt")},
-                  open(os.path.join(args.out, "gate_run_report.json"), "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=1, default=str)
+        with open(os.path.join(args.out, "gate_run_report.json"), "w",
+                     encoding="utf-8") as f:
+            json.dump({k: o[k] for k in ("stamp", "ir_sha256", "order_fingerprint",
+                                         "gates", "mech", "outputs", "step",
+                                         "dim_registry", "parts", "receipt")},
+                      f, ensure_ascii=False, indent=1, default=str)
     elif args.cmd == "twice":
         o = run_gate_sealed("build/twice_a", args.dev)
         print("  两次运行摘要：", o["gates"]["G3"]["pass_"],

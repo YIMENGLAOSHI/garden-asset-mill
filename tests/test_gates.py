@@ -3,6 +3,7 @@
 
 只验通过路径的门禁等于没有门禁。这里对 G0..G5 各做正向 + 反向注入。
 """
+import io
 import json
 import os
 import sys
@@ -75,7 +76,10 @@ class G1Test(unittest.TestCase):
 
 class G2Test(unittest.TestCase):
     def setUp(self):
-        self.dev = json.load(open(DEV, encoding="utf-8")) if os.path.isfile(DEV) else None
+        self.dev = None
+        if os.path.isfile(DEV):
+            with io.open(DEV, encoding="utf-8") as f:
+                self.dev = json.load(f)
 
     def test_residual_gate_rejects_bad_fit(self):
         res = {"volume_rel": 0.6, "hausdorff_mesh_to_boxes_m": 0.5, "box_count": 3,
@@ -114,7 +118,8 @@ class G3Test(unittest.TestCase):
     def test_estop_inconsistency_found(self):
         if not os.path.isfile(DEV):
             self.skipTest("DeviceIR 样例不在本机")
-        m = mech.check_device_ir(json.load(open(DEV, encoding="utf-8")))
+        with open(DEV, encoding="utf-8") as f:
+            m = mech.check_device_ir(json.load(f))
         ids = [i["id"] for i in m["issues"]]
         self.assertIn("ESTOP_DISTANCE_UNREACHABLE", ids)
         self.assertIn("ESTOP_TIME_UNREACHABLE", ids)
@@ -124,14 +129,24 @@ class G3Test(unittest.TestCase):
         m = mech.trapezoid(1.2, 0.8, 1.6, 1.0 / 60, fix=True)
         f = mech.trapezoid_floating(1.2, 0.8, 1.6, 1.0 / 60)
         self.assertLessEqual(abs(m["ticks"] - f["ticks"]), 2)
-        self.assertAlmostEqual(m["samples"][-1][1], 1.2, places=6)
+        # 定长数路径的终点是"量化后的行程"，误差必须不超过半个 LSB，而不是恰好等于 1.2
+        goal = mech.Fix32.from_float(1.2)
+        self.assertAlmostEqual(m["samples"][-1][1], goal.to_float(), places=9)
+        self.assertLess(abs(m["samples"][-1][1] - 1.2), 0.5 / 65536.0)
 
     def test_fix32_division_truncates_toward_zero(self):
-        # C# 的 / 向零截断，Python 的 // 向下取整：-1/3 在 C# 是 0
-        a = mech.Fix32.from_float(-1.0 / 3.0)
-        self.assertEqual(a.raw, mech.round_half_away(-1.0 / 3 * 65536))
+        """C# 先 (raw<<16) 再整除，且整除向零截断；Python // 会向下取整，必须显式区分。"""
+        num, den = -65536, 3
+        self.assertEqual(mech._div_trunc(num, den), -21845)   # C#: -21845.33 -> -21845
+        self.assertEqual(num // den, -21846)                  # Python 原生：不同！
         q = mech.Fix32(-1) / mech.Fix32(3)
-        self.assertEqual(q.raw, 0)
+        self.assertEqual(q.raw, -21845)
+        self.assertAlmostEqual(q.to_float(), -1.0 / 3.0, places=4)
+
+    def test_fix32_from_float_rounds_half_away_from_zero(self):
+        self.assertEqual(mech.Fix32.from_float(1.5 / 65536.0).raw, 2)    # 0.5 -> 远离零
+        self.assertEqual(mech.Fix32.from_float(-1.5 / 65536.0).raw, -2)
+        self.assertEqual(mech.Fix32.from_float(1.2).raw, 78643)
 
     def test_fnv_order_sensitive(self):
         self.assertNotEqual(mech.order_fingerprint([1, 2, 3]),
@@ -179,7 +194,8 @@ class G5Test(unittest.TestCase):
     def test_ir_selfhash_is_computable_and_stable(self):
         if not os.path.isfile(DEV):
             self.skipTest("DeviceIR 样例不在本机")
-        dev = json.load(open(DEV, encoding="utf-8"))
+        with open(DEV, encoding="utf-8") as f:
+            dev = json.load(f)
         self.assertIsNone(dev["provenance"]["ir_sha256"])
         a, h1, o1 = seal.ir_selfhash(dev)
         b, h2, o2 = seal.ir_selfhash(dev)
