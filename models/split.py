@@ -122,6 +122,10 @@ def verify(out_tag="v1", seed=42, val_frac=0.25):
 
 
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     if len(sys.argv) > 1 and sys.argv[1] == "--verify":
         raise SystemExit(verify(sys.argv[2] if len(sys.argv) > 2 else "v1"))
     raise SystemExit(write(sys.argv[1] if len(sys.argv) > 1 else "v1"))

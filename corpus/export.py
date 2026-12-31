@@ -194,4 +194,8 @@ def export(max_per_source=140, size_cap=8 << 20, outdir=None):
 
 
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     export(max_per_source=int(os.environ.get("MAXP", "140")))

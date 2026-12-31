@@ -215,6 +215,10 @@ def verify(tag="v1"):
 
 
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     if len(sys.argv) > 1 and sys.argv[1] == "verify":
         raise SystemExit(verify())
     train(sys.argv[1] if len(sys.argv) > 1 else "v1")
