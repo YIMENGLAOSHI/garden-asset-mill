@@ -13,11 +13,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mill import gates, geom, mech, recon, seal          # noqa: E402
 
-DEV = os.environ.get(
-    "DEV_IR",
-    r"D:\github-music\_dl\detpack\DeterminismPack_v0.1_补丁与DeviceIR模板"
-    r"\DeterminismPack_v0.1_补丁与DeviceIR模板\device_ir"
-    r"\example_reciprocating_gate.device_ir.json")
+_UP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "upstream", "example_reciprocating_gate.device_ir.json")
+DEV = os.environ.get("DEV_IR", _UP)
 
 GOOD_SRC = {"origin_kind": "local_asset_library", "origin_id": "x.usda",
             "license_spdx": "CC0-1.0", "allows_derivative": True,
@@ -217,15 +215,24 @@ class StepReproducibilityTest(unittest.TestCase):
         self.assertNotEqual(a, b)
 
     def test_upstream_paired_checksum_is_not_reproducible(self):
-        """上游包自带的 .step.sha256 与文件一致，但文件含墙钟 -> 重生成必失配。"""
-        step = os.path.join(os.path.dirname(DEV), "..", "..", "..",
-                            "DeterminismInteropPack_v0.3", "DeterminismInteropPack_v0.3",
-                            "examples", "generated_output", "gate_assembly.step")
-        if not os.path.isfile(step):
-            self.skipTest("上游包不在本机")
+        """上游自带的 .step.sha256 与文件一致，但 STEP 内含墙钟 -> 重生成必失配。
+
+        证据文件随仓携带（upstream/），因此本用例在任何机器上都会**实跑**，
+        不再因路径找不到而 skip —— 静默 skip 的绿等于没有绿。
+        """
+        step = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "upstream", "gate_assembly.step")
+        self.assertTrue(os.path.isfile(step), "随仓证据缺失")
         raw = io.open(step, "rb").read()
         self.assertGreater(len(raw), 1000)
         self.assertRegex(raw, rb"FILE_NAME\([^,]+,'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'")
+        rec = step + ".sha256"
+        if os.path.isfile(rec):
+            stored = io.open(rec, encoding="utf-8").read().strip().split()[0]
+            self.assertEqual(stored, __import__("hashlib").sha256(raw).hexdigest(),
+                             "记录的校验和与文件当前字节不符")
+            # 且该字节流含墙钟 -> 这条校验和不可能由重新导出复现
+            self.assertIn(b"FILE_NAME", raw)
 
 
 class G5Test(unittest.TestCase):

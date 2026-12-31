@@ -19,11 +19,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mill import draw, geom, recon, seal  # noqa: E402
 
-DEV_DEFAULT = os.environ.get(
-    "DEV_IR",
-    r"D:\github-music\_dl\detpack\DeterminismPack_v0.1_补丁与DeviceIR模板"
-    r"\DeterminismPack_v0.1_补丁与DeviceIR模板\device_ir"
-    r"\example_reciprocating_gate.device_ir.json")
+_UP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "upstream", "example_reciprocating_gate.device_ir.json")
+DEV_DEFAULT = os.environ.get("DEV_IR", _UP)
 
 
 def box_mesh():

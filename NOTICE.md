@@ -93,3 +93,10 @@
 
 专有/未解析格式（fbx、lwo、mdl、3ds、dae、blend、max）**只登记不解析**，
 不提供"看起来支持"的假接口；`mill/formats.py` 的 `REGISTERED_ONLY` 列出清单。
+
+### 随仓携带的上游样例
+
+- `upstream/example_reciprocating_gate.device_ir.json`
+  - 来自 `DeterminismPack_v0.1_补丁与DeviceIR模板.zip`，用于让测试与变异算子在**离线、无外部路径**条件下也能跑（否则 CI 上因缺样例而静默 skip，响应率统计就成了自证）。
+  - 副本 sha256：`f46ecaead66f6e42524fd4c2e9fab1c782f310664928cce7d535e83a8e7ae88a`
+- `upstream/gate_assembly.step`（sha256 `e0fe6ef2688c541751d1ceeb0af7e61da1883975ac73a3c2eeb392658836e1dc`）与 `upstream/gate_assembly.step.sha256`（sha256 `24423e05469f006f8b8fcdd9a19a5359212b87849dd244b3be7bdc44fbc66bb1`）：随仓携带的**不可复现证据**，供单测在离线环境实跑。

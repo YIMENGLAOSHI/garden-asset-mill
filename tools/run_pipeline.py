@@ -26,11 +26,9 @@ from mill.recon import Dim, PartSpec                                     # noqa:
 
 VIEW_GAP = 60.0
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_DEV = os.environ.get(
-    "DEV_IR",
-    r"D:\github-music\_dl\detpack\DeterminismPack_v0.1_补丁与DeviceIR模板"
-    r"\DeterminismPack_v0.1_补丁与DeviceIR模板\device_ir"
-    r"\example_reciprocating_gate.device_ir.json")
+_UP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "upstream", "example_reciprocating_gate.device_ir.json")
+DEFAULT_DEV = os.environ.get("DEV_IR", _UP)
 
 
 

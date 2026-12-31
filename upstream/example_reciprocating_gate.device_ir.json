@@ -1,0 +1,258 @@
+{
+  "metadata": {
+    "schema_version": "0.1",
+    "device_id": "recip_gate_01",
+    "name": "单轴往复平移安全闸门（Unity 机构示例）",
+    "category": "gate_door",
+    "author": "Mechanisms Pipeline Team",
+    "created_at": "2026-12-31T09:15:00Z",
+    "source_engine": "Unity 2022.3+",
+    "source_asset_path": "Assets/Determinism/Runtime/KinematicController.cs",
+    "description": "将游戏中的运动学往复门抽象为引擎无关 Device IR，桥接 LogicClock 60Hz 确定性状态机与真实线性执行器、限位传感器及急停互锁。"
+  },
+  "unit_and_scale_mapping": {
+    "coordinate_system": {
+      "handedness": "left_handed",
+      "up_axis": "+Y",
+      "forward_axis": "+Z"
+    },
+    "spatial_scale_gameplay_to_meters": 1.0,
+    "time_scale_gameplay_to_seconds": 1.0,
+    "mass_scale_gameplay_to_kg": 1.0,
+    "gravity_gameplay_units_s2": -25.0,
+    "gravity_physical_m_s2": -9.80665,
+    "notes": "游戏内角色跳跃重力取 -25（对齐 KinematicController.cs 手感参数）；门体本身水平往复运动，按 1 Unity Unit = 1 m 进行结构导出。"
+  },
+  "determinism_runtime": {
+    "logic_clock_hz": 60,
+    "fixed_dt_seconds": 0.016666666666666666,
+    "max_substeps_per_frame": 4,
+    "numeric_representation": "fix32_q16_16",
+    "entity_id_source": "Det.IdAllocator",
+    "registry_type": "Det.OrderedRegistry",
+    "a_level_checklist_status": {
+      "A1": "pass",
+      "A2": "pass",
+      "A3": "pass",
+      "A4": "pending",
+      "A5": "pending",
+      "A6": "pass",
+      "A7": "pass",
+      "A8": "pass",
+      "A9": "pending",
+      "A10": "pending"
+    }
+  },
+  "topology_and_actuators": [
+    {
+      "id": "gate_slide_joint",
+      "name": "主门板水平滑台关节",
+      "joint_type": "prismatic",
+      "parent_link": "frame_base",
+      "child_link": "door_leaf",
+      "axis": [1, 0, 0],
+      "actuator_type": "linear_actuator",
+      "home_position": 0.0,
+      "limits": {
+        "position_unit": "m",
+        "position_min": 0.0,
+        "position_max": 1.2,
+        "max_velocity": 0.8,
+        "max_acceleration": 1.6,
+        "max_jerk": 8.0,
+        "max_effort": 450.0,
+        "effort_unit": "N",
+        "duty_cycle_percent": 60
+      }
+    }
+  ],
+  "sensors_and_io": [
+    {
+      "id": "lim_closed",
+      "name": "关门原点接近开关",
+      "direction": "input",
+      "signal_type": "digital",
+      "protocol": "24V_PNP",
+      "unit": "bool",
+      "range_min": 0,
+      "range_max": 1,
+      "poll_rate_hz": 200,
+      "mapped_joint_id": "gate_slide_joint"
+    },
+    {
+      "id": "lim_open",
+      "name": "开门到位接近开关",
+      "direction": "input",
+      "signal_type": "digital",
+      "protocol": "24V_PNP",
+      "unit": "bool",
+      "range_min": 0,
+      "range_max": 1,
+      "poll_rate_hz": 200,
+      "mapped_joint_id": "gate_slide_joint"
+    },
+    {
+      "id": "pos_encoder",
+      "name": "丝杠旋转编码器",
+      "direction": "input",
+      "signal_type": "encoder",
+      "protocol": "RS485_ModbusRTU",
+      "unit": "m",
+      "range_min": 0.0,
+      "range_max": 1.2,
+      "poll_rate_hz": 120,
+      "mapped_joint_id": "gate_slide_joint"
+    },
+    {
+      "id": "light_curtain",
+      "name": "门洞防夹安全光幕",
+      "direction": "input",
+      "signal_type": "safety_input",
+      "protocol": "OSSD_DualChannel",
+      "unit": "bool",
+      "range_min": 0,
+      "range_max": 1,
+      "poll_rate_hz": 500,
+      "mapped_joint_id": null
+    },
+    {
+      "id": "cmd_velocity",
+      "name": "执行器速度指令输出",
+      "direction": "output",
+      "signal_type": "bus",
+      "protocol": "CANopen_CiA402",
+      "unit": "m/s",
+      "range_min": -0.8,
+      "range_max": 0.8,
+      "poll_rate_hz": 60,
+      "mapped_joint_id": "gate_slide_joint"
+    }
+  ],
+  "state_machine": {
+    "initial_state": "CLOSED",
+    "tick_rate_hz": 60,
+    "states": [
+      {
+        "id": "CLOSED",
+        "description": "门体完全闭合，位于原点限位",
+        "timeout_ticks": null,
+        "allowed_transitions": [
+          { "event": "CMD_OPEN", "target_state": "OPENING", "guard": "e_stop_ok && !fault_active" }
+        ]
+      },
+      {
+        "id": "OPENING",
+        "description": "门体向 1.2m 方向匀速加减速开启",
+        "timeout_ticks": 240,
+        "allowed_transitions": [
+          { "event": "SENSOR_LIM_OPEN", "target_state": "OPEN", "guard": null },
+          { "event": "TIMEOUT", "target_state": "FAIL_SAFE", "guard": null }
+        ]
+      },
+      {
+        "id": "OPEN",
+        "description": "门体完全打开，等待保持时间或关门指令",
+        "timeout_ticks": 180,
+        "allowed_transitions": [
+          { "event": "CMD_CLOSE", "target_state": "CLOSING", "guard": "light_curtain_clear && e_stop_ok" },
+          { "event": "TIMEOUT", "target_state": "CLOSING", "guard": "light_curtain_clear" }
+        ]
+      },
+      {
+        "id": "CLOSING",
+        "description": "门体向原点方向闭合，遇光幕遮挡立即反转",
+        "timeout_ticks": 240,
+        "allowed_transitions": [
+          { "event": "SENSOR_LIM_CLOSED", "target_state": "CLOSED", "guard": null },
+          { "event": "LIGHT_CURTAIN_BLOCKED", "target_state": "OPENING", "guard": null },
+          { "event": "TIMEOUT", "target_state": "FAIL_SAFE", "guard": null }
+        ]
+      },
+      {
+        "id": "FAIL_SAFE",
+        "description": "故障安全停机态：断开使能并保持电磁制动",
+        "timeout_ticks": null,
+        "allowed_transitions": [
+          { "event": "MANUAL_RESET", "target_state": "CLOSED", "guard": "e_stop_ok && lim_closed_active" }
+        ]
+      }
+    ]
+  },
+  "safety_interlocks": {
+    "e_stop": {
+      "hardware_e_stop_required": true,
+      "max_stop_time_ms": 250,
+      "max_stop_distance_m": 0.08,
+      "action": "切断驱动器使能，电磁抱闸锁定，状态机强制切换至 FAIL_SAFE"
+    },
+    "fail_safe_state": "FAIL_SAFE",
+    "interlocks": [
+      {
+        "id": "anti_pinch_curtain",
+        "condition": "state == CLOSING && light_curtain_blocked == true",
+        "trigger_source": "light_curtain",
+        "action": "立即减速反向切入 OPENING，限速 0.4 m/s",
+        "recovery_mode": "auto_retry"
+      },
+      {
+        "id": "comm_watchdog",
+        "condition": "no_valid_heartbeat_for_ms > 100",
+        "trigger_source": "cmd_velocity",
+        "action": "执行斜坡停机并锁闸，转入 FAIL_SAFE",
+        "recovery_mode": "manual_reset"
+      },
+      {
+        "id": "over_travel_guard",
+        "condition": "position < -0.02 || position > 1.22",
+        "trigger_source": "pos_encoder",
+        "action": "硬限位断电保护，转入 FAIL_SAFE",
+        "recovery_mode": "power_cycle_and_home"
+      }
+    ],
+    "compliance_notes": "现场部署需按实际用途复核防夹力与急停回路双通道冗余（如 ISO 13849 PLd / 对应游乐或展陈安全规范）。"
+  },
+  "reality_envelope": {
+    "sensor_noise_sigma": 0.0005,
+    "communication_latency_ms_max": 12.0,
+    "communication_jitter_ms_max": 4.0,
+    "packet_loss_timeout_ms": 100.0,
+    "mechanical_backlash": { "value": 0.15, "unit": "mm" },
+    "actuator_deadzone": { "value": 0.5, "unit": "mm" },
+    "friction_model": {
+      "static_coeff": 0.18,
+      "kinetic_coeff": 0.12,
+      "viscous_damping": 28.0
+    }
+  },
+  "bom_and_dfm_summary": {
+    "currency": "CNY",
+    "estimated_total_cost": 4850.0,
+    "standard_parts_ratio_percent": 78.0,
+    "primary_materials": ["6063-T5 铝合金型材", "304 不锈钢导轨/紧固件", "PC 耐力板"],
+    "manufacturing_processes": ["型材切割/钻孔", "钣金折弯", "CNC 端板加工"],
+    "estimated_assembly_minutes": 180,
+    "key_items": [
+      { "part_name": "滚珠丝杠模组（行程 1200mm）", "qty": 1, "spec": "1605 C7，带抱闸 400W 伺服", "is_standard": true },
+      { "part_name": "安全光幕", "qty": 1, "spec": "OSSD 双通道，检测高度 1500mm", "is_standard": true },
+      { "part_name": "接近开关", "qty": 2, "spec": "M12 24V PNP 常开", "is_standard": true },
+      { "part_name": "门体铝框与PC面板", "qty": 1, "spec": "定制钣金/型材装配体", "is_standard": false }
+    ]
+  },
+  "provenance": {
+    "source_repo_or_pack": "DeterminismPack.zip",
+    "source_files": [
+      "Runtime/LogicClock.cs",
+      "Runtime/IdAllocator.cs",
+      "Runtime/OrderedRegistry.cs",
+      "Runtime/DeterminismHash.cs",
+      "Runtime/Fix32.cs",
+      "Runtime/FixTrig.cs",
+      "Runtime/KinematicController.cs",
+      "docs/A级验收检查表.md"
+    ],
+    "determinism_hash_algo": "FNV-1a-64",
+    "order_fingerprint_hex": null,
+    "ir_sha256": null,
+    "revision_note": "v0.1 初版示例：用于验证 Device IR Schema 与 DeterminismPack 的字段衔接。"
+  }
+}
