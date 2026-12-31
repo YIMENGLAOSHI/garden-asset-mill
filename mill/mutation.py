@@ -60,6 +60,15 @@ def m_vertex_collapse(ctx):
     return gates.g1_geometry(rep)
 
 
+def m_no_attestation(ctx):
+    """许可未知却直接自用放行 -> G0 必须判红。"""
+    from mill import gates
+    return gates.g0_license({"origin_kind": "upstream_pack", "origin_id": "p.zip",
+                             "license_spdx": "UNKNOWN", "allows_derivative": False,
+                             "allows_redistribution": False, "source_sha256": "a" * 64},
+                            usage="internal_only")
+
+
 def m_bad_ir_field(ctx):
     from mill import gates
     if not os.path.isfile(DEV_DEFAULT):
@@ -156,6 +165,7 @@ OPS = [
     ("删除一个三角面（开边）", "G1", m_drop_face),
     ("单位错标 ×100", "G1", m_unit_inflation),
     ("体积不守恒", "G1", m_vertex_collapse),
+    ("无签署就按自用放行", "G0", m_no_attestation),
     ("IR 枚举外关节类型", "G2", m_bad_ir_field),
     ("IR 夹带未定义段", "G2", m_unknown_ir_field),
     ("重建残差超限", "G2", m_residual_blow),

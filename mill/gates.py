@@ -24,21 +24,61 @@ G0_FIELDS = ("origin_kind", "origin_id", "license_spdx", "allows_derivative",
              "allows_redistribution", "source_sha256")
 
 
-def g0_license(src: dict) -> dict:
-    """缺字段即拒。不给 allows_derivative 设 True 的默认值。"""
-    reasons = []
+DERIV_OK = {"MIT", "Apache-2.0", "CC0-1.0", "BSD-3-Clause", "BSD-2-Clause",
+            "ISC", "Zlib", "OFL-1.1", "CC-BY-4.0"}
+NONCOMMERICAL = {"CC-BY-NC", "CC-BY-NC-4.0", "CC-BY-NC-SA", "CC-BY-NC-ND"}
+USAGE_MODES = ("internal_only", "distribution")
+
+
+def g0_license(src: dict, usage: str = "internal_only") -> dict:
+    """许可与来源门禁。
+
+    **自用与分发是两个独立判据**，不能合成一个开关：
+      * `internal_only`：只问"我们能不能在内部把它做成派生物并使用"。
+        许可未知时**不放行**，除非有人显式签署 `internal_use_accepted=true`
+        —— 那是人的决定，不是代码的默认值。签署后产物必须带未验证水印。
+      * `distribution`：额外要求 `allows_derivative` 与 `allows_redistribution`
+        都为 true，且许可在可再分发集合内。
+    含 NC 条款的许可在自用下放行，但写明"不得进入任何商业产出"。
+    """
+    reasons, notes = [], []
     for k in G0_FIELDS:
         if k not in src:
             reasons.append("source_manifest 缺字段 %s（不得用默认值补）" % k)
+    if usage not in USAGE_MODES:
+        reasons.append("usage=%r 必须是 %s" % (usage, list(USAGE_MODES)))
     if not reasons:
-        if not _NUM.match("") and not re.match(r"^[0-9a-f]{64}$", str(src["source_sha256"])):
+        if not re.match(r"^[0-9a-f]{64}$", str(src["source_sha256"])):
             reasons.append("source_sha256 不是 64 位十六进制")
-        if src["allows_derivative"] is not True:
-            reasons.append("license 不允许派生件（allows_derivative != true）：可本地分析，禁止出图分发")
-        if not str(src["license_spdx"]).strip():
-            reasons.append("license_spdx 为空")
-    return _g("G0-license", reasons, checked=list(G0_FIELDS),
-              redistribution=src.get("allows_redistribution"))
+        spdx = str(src["license_spdx"]).strip()
+        if usage == "distribution":
+            if spdx not in DERIV_OK:
+                reasons.append("分发要求许可在可再分发集合内，当前 %r" % (spdx or "空"))
+            if src["allows_derivative"] is not True:
+                reasons.append("分发要求 allows_derivative=true")
+            if src["allows_redistribution"] is not True:
+                reasons.append("分发要求 allows_redistribution=true")
+        else:
+            if spdx in ("", "UNKNOWN", "NOT_FOUND"):
+                if src.get("internal_use_accepted") is not True:
+                    reasons.append(
+                        "许可未确认（%r）：自用需要人工显式签署 internal_use_accepted=true，"
+                        "代码不得默认放行" % (spdx or "空"))
+                else:
+                    notes.append("许可未验证，已按人工签署放行**仅内部使用**；"
+                                 "产物带未验证水印，禁止分发")
+            elif spdx in NONCOMMERICAL:
+                notes.append("许可 %s 含非商业条款：仅限内部非商业使用，"
+                             "不得进入任何商业产出" % spdx)
+            elif spdx not in DERIV_OK:
+                reasons.append("许可 %r 既不在可派生集合也非已知非商业集合" % spdx)
+            if src["allows_derivative"] is False and spdx in DERIV_OK:
+                reasons.append("许可 %s 可派生，但来源登记 allows_derivative=false，"
+                               "以登记为准拒绝" % spdx)
+        if spdx in NONCOMMERICAL and usage == "distribution":
+            reasons.append("NC 许可不得分发")
+    return _g("G0-license", reasons, usage=usage, notes=notes,
+              checked=list(G0_FIELDS), redistribution=src.get("allows_redistribution"))
 
 
 # ---------------------------------------------------------------- G1 几何合法性

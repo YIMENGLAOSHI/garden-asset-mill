@@ -41,6 +41,25 @@ class G0Test(unittest.TestCase):
         self.assertFalse(r["pass_"])
         self.assertIn("allows_derivative", " ".join(r["reasons"]))
 
+    def test_unknown_license_needs_explicit_human_attestation(self):
+        """许可未知时自用必须人工签署：缺签署 -> 判红；不得有默认放行。"""
+        base = dict(GOOD_SRC, license_spdx="UNKNOWN")
+        for k in ("internal_use_accepted",):
+            b2 = dict(base)
+            b2.pop(k, None)
+            self.assertFalse(gates.g0_license(b2, usage="internal_only")["pass_"],
+                            "缺 internal_use_accepted 却被放行")
+        signed = dict(base, internal_use_accepted=True)
+        r = gates.g0_license(signed, usage="internal_only")
+        self.assertTrue(r["pass_"], r["reasons"])
+        self.assertTrue(any("禁止分发" in n for n in r["notes"]), r["notes"])
+
+    def test_internal_pass_does_not_make_distribution_pass(self):
+        signed = dict(GOOD_SRC, license_spdx="UNKNOWN", internal_use_accepted=True,
+                      allows_derivative=False, allows_redistribution=False)
+        self.assertTrue(gates.g0_license(signed, usage="internal_only")["pass_"])
+        self.assertFalse(gates.g0_license(signed, usage="distribution")["pass_"])
+
     def test_no_derivative_license_blocks_distribution(self):
         r = gates.g0_license(dict(GOOD_SRC, allows_derivative=False))
         self.assertFalse(r["pass_"])
@@ -148,6 +167,20 @@ class G3Test(unittest.TestCase):
         self.assertLessEqual(m["peak_a"], a_max + 1e-3)
         self.assertGreater(m["peak_a"], a_max * 0.5)
         self.assertLessEqual(m["peak_v"], 0.8 + 1e-3)
+
+    def test_s_curve_respects_all_three_limits(self):
+        """jerk 受限曲线必须同时满足 v/a/j 上限，且真的走完行程（量化后目标）。"""
+        if not os.path.isfile(DEV):
+            self.skipTest("样例 IR 不在仓内")
+        with io.open(DEV, encoding="utf-8") as f:
+            m = mech.check_device_ir(json.load(f))
+        self.assertNotIn("SELF_PROFILE_NOT_REACHED",
+                         [i["id"] for i in m["issues"]], m["issues"])
+        self.assertLessEqual(m["peak_jerk"], m["jerk_declared"] * 1.02)
+        self.assertLessEqual(m["peak_a"], 1.6 + 1e-3)
+        self.assertLessEqual(m["peak_v"], 0.8 + 1e-3)
+        self.assertGreater(m["trapezoid_peak_jerk"], m["peak_jerk"] * 5)
+        self.assertTrue(m["profile_used"].startswith("s_curve"))
 
     def test_fix32_from_float_rounds_half_away_from_zero(self):
         self.assertEqual(mech.Fix32.from_float(1.5 / 65536.0).raw, 2)    # 0.5 -> 远离零
