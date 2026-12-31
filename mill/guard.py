@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+import sys
 
 BASIS = ("measured", "standard", "inferred")
 # 这些形态一旦出现在提案里，说明模型在输出"结论"而不是"数据"
