@@ -175,10 +175,14 @@ def trapezoid(stroke_m, v_max, a_max, dt_seconds, fix=True):
     out, peak_v, peak_a = [], 0.0, 0.0
     for tick in range(20000):
         target = vlim if pos < goal else zero
+        # 需要的速度差换算成加速度：a_needed = dv/dt，再按 +-a_max 饱和。
+        # 早期版本把 dv 直接当 acc 用，量纲错一个 dt，等效把加速度上限放大了 1/dt 倍
+        # （1/60 -> 48 m/s^2 冒充 1.6 m/s^2），由 peak_a 明显低于 alim 暴露。
+        a_needed = (target - vel) / dt
         if vel < target:
-            acc = min(alim, target - vel)
+            acc = min(alim, a_needed)
         elif target < vel:
-            acc = max(neg_alim, target - vel)
+            acc = max(neg_alim, a_needed)
         else:
             acc = zero
         vel = vel + acc * dt
@@ -218,6 +222,8 @@ def check_device_ir(dev: dict) -> dict:
     timeout = next((s["timeout_ticks"] for s in dev["state_machine"]["states"]
                     if s["id"] == "OPENING"), None)
 
+
+    issues = []
     # 自检：本模块生成的加速度律是否满足 IR 声明的 max_jerk。
     # 注意这是对**我们自己**的判据，不是对上游 IR 的——先审自己再审别人。
     accs = [s[3] for s in run_fix["samples"]]
@@ -225,11 +231,9 @@ def check_device_ir(dev: dict) -> dict:
     if lim["max_jerk"] and jerk_measured > lim["max_jerk"]:
         issues.append({
             "id": "SELF_PROFILE_JERK_VIOLATION", "severity": "error",
-            "detail": "本切片生成的速度曲线用 min(a_max, dv) 一步钳位，等效 jerk=%.1f m/s^3 "
+            "detail": "本切片用加速度饱和的梯形曲线（bang-bang），等效 jerk=%.1f m/s^3 "
                       "> IR 声明 max_jerk=%.1f；需改为 S 曲线（jerk 受限）后才能作为控制参数下发。"
                       "此缺陷如实上报，不做静默修正" % (jerk_measured, lim["max_jerk"])})
-
-    issues = []
     if timeout is not None and run_fix["ticks"] > timeout:
         issues.append({"id": "OPENING_TIMEOUT", "severity": "error",
                        "detail": "开启需 %d tick > 声明 timeout_ticks %d" % (run_fix["ticks"], timeout)})
@@ -267,15 +271,6 @@ def check_device_ir(dev: dict) -> dict:
 
 
 def trapezoid_floating(stroke, v, a, dt):
-    pos = vel = 0.0
-    n = 0
-    while pos < stroke and n < 20000:
-        tgt = v if pos < stroke else 0.0
-        if vel < tgt:
-            acc = min(a, tgt - vel)
-        else:
-            acc = max(-a, tgt - vel)
-        vel = min(vel + acc * dt, v)
-        pos += vel * dt
-        n += 1
-    return {"ticks": n, "pos": pos}
+    """浮点参考实现：直接复用主实现的非定点分支，避免两套语义各修一半。"""
+    r = trapezoid(stroke, v, a, dt, fix=False)
+    return {"ticks": r["ticks"], "pos": r["samples"][-1][1]}

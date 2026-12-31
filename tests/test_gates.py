@@ -143,6 +143,14 @@ class G3Test(unittest.TestCase):
         self.assertEqual(q.raw, -21845)
         self.assertAlmostEqual(q.to_float(), -1.0 / 3.0, places=4)
 
+    def test_profile_respects_acceleration_limit(self):
+        """加速度不得超过 IR 声明的 max_acceleration；这是量纲回归锁。"""
+        a_max = 1.6
+        m = mech.trapezoid(1.2, 0.8, a_max, 1.0 / 60, fix=True)
+        self.assertLessEqual(m["peak_a"], a_max + 1e-3)
+        self.assertGreater(m["peak_a"], a_max * 0.5)
+        self.assertLessEqual(m["peak_v"], 0.8 + 1e-3)
+
     def test_fix32_from_float_rounds_half_away_from_zero(self):
         self.assertEqual(mech.Fix32.from_float(1.5 / 65536.0).raw, 2)    # 0.5 -> 远离零
         self.assertEqual(mech.Fix32.from_float(-1.5 / 65536.0).raw, -2)
