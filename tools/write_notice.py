@@ -2,7 +2,7 @@ import hashlib
 import io
 import os
 
-K = r"D:\github-music\garden-asset-mill"
+K = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = {
     "ai-revit-refactored/src/Print3D/drawing.py":
         r"D:\github-music\ai-revit-refactored\src\Print3D\drawing.py",
@@ -78,8 +78,12 @@ L += [
     "  这不是保守，是现状：许可未声明就没有分发依据。",
     "",
 ]
+missing = [l for l, p in SRC.items() if not os.path.isfile(p)]
+if missing:
+    # 源仓不在场时绝不覆盖已写好的 NOTICE —— 那会把真实哈希换成"取不到文件"，
+    # 等于用一次无关运行污染出处台账。本脚本仅限本地全量环境使用。
+    print("有 %d 个来源不在场，拒绝改写 NOTICE.md：%s" % (len(missing), missing[:3]))
+    raise SystemExit(4)
 io.open(os.path.join(K, "NOTICE.md"), "w", encoding="utf-8").write("\n".join(L))
 print("NOTICE.md 写入，%d 行，%d 个哈希" % (len(L), len(SRC)))
-for label, p in SRC.items():
-    if not os.path.isfile(p):
-        print("  ! 取不到:", label)
+
