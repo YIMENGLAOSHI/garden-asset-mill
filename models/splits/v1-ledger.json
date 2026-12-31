@@ -1,0 +1,40 @@
+{
+ "corpus_sha256": "2e57743e481340fac8e67f2cae288875bb422df7057601cd9c7e6d9464737cba",
+ "seed": 42,
+ "val_frac": 0.25,
+ "rows": 133,
+ "train": 99,
+ "val": 34,
+ "strata": 3,
+ "train_list_sha256": "4b5543eced259be6036f43e0a20d50e0053252e917ddbe84d7d9ceaa6f5297f3",
+ "val_list_sha256": "8bead8e0fbd5fb40b4ce2dd6f63cc048925e3c56cf1e62ec39a694629d00e8f8",
+ "strata_detail": [
+  {
+   "stratum": "assimp-testmodels",
+   "groups": 4,
+   "total": 4,
+   "train": 3,
+   "val": 1,
+   "pos_train": 1,
+   "pos_val": 0
+  },
+  {
+   "stratum": "gltf-khronos",
+   "groups": 96,
+   "total": 96,
+   "train": 72,
+   "val": 24,
+   "pos_train": 7,
+   "pos_val": 5
+  },
+  {
+   "stratum": "gltf-old",
+   "groups": 33,
+   "total": 33,
+   "train": 24,
+   "val": 9,
+   "pos_train": 7,
+   "pos_val": 1
+  }
+ ]
+}

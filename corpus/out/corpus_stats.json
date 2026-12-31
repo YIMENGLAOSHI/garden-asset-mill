@@ -1,0 +1,18 @@
+{
+ "rows": 133,
+ "label_prismatic_pos": 21,
+ "pos_rate_percent": 15.79,
+ "by_source": {
+  "sand3d-samples": 0,
+  "assimp-testmodels": 4,
+  "bosl2": 0,
+  "gltf-khronos": 96,
+  "gltf-old": 33,
+  "trimesh-models": 0
+ },
+ "by_ext": {
+  "gltf": 133
+ },
+ "jsonl_sha256": "129a8cac67c00bfd5c892dc55bc6a4af8aefd8ca1467a71bfc2f07eba84cd391",
+ "skipped": 433
+}

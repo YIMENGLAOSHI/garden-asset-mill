@@ -1,0 +1,35 @@
+{
+  "rule_schema_version": "0.1.0",
+  "id": "reject-nonparametric",
+  "title": "兜底拒绝（外观网格不得进图纸）",
+  "priority": 900,
+  "op": "reject_not_parametric",
+  "applies_when": {
+    "all_of": [
+      {
+        "feature": "bbox_diag_m",
+        "op": ">",
+        "value": 0.0
+      }
+    ]
+  },
+  "params": {
+    "reason": "无参数化表达：外观三角网不得直接进入图纸"
+  },
+  "targets": [
+    {
+      "primitive": "none",
+      "dims_from": "none",
+      "basis": "measured"
+    }
+  ],
+  "acceptance": {
+    "volume_rel_max": 1e-06,
+    "hausdorff_max_m": 1e-06
+  },
+  "provenance": {
+    "derived_from": "设计文档 §0 第一原则",
+    "why": "没有兜底拒绝的规则表，等于默认允许把外观网当工程件出图。",
+    "validated_on": "tests/test_gates.py 反向注入"
+  }
+}

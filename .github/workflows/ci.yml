@@ -1,0 +1,28 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装校验依赖（主路径零依赖，只有 schema 校验需要 jsonschema）
+        run: python -m pip install --quiet jsonschema
+      - name: 单测（含每道门禁的反向注入）
+        run: python -m unittest discover -s tests -p "test_*.py"
+      - name: 护栏自检
+        run: python mill/guard.py
+      - name: 标定前提自检
+        run: python mill/calib.py
+      - name: 规则表必须能被 schema 校验
+        run: python -c "import sys;sys.path.insert(0,'.');from mill import rules;print(len(rules.load_rules()),'rules ok')"
+      - name: 判据响应率必须 100%
+        run: python mill/mutation.py
+      - name: vendor 出处必须与源仓字节一致
+        run: python tools/write_notice.py

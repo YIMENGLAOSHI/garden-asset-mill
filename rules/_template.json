@@ -1,0 +1,55 @@
+{
+  "rule_schema_version": "0.1.0",
+  "id": "new-rule-family",
+  "title": "新零件族模板：复制本文件并改阈值，不改代码",
+  "priority": 10,
+  "op": "fit_prismatic_boxes",
+  "applies_when": {
+    "all_of": [
+      {
+        "feature": "watertight",
+        "op": "==",
+        "value": true
+      },
+      {
+        "feature": "planar_area_ratio",
+        "op": ">=",
+        "value": 0.9
+      },
+      {
+        "feature": "z_monotone_ratio",
+        "op": ">=",
+        "value": 0.9
+      },
+      {
+        "feature": "bbox_diag_m",
+        "op": ">=",
+        "value": 0.001
+      },
+      {
+        "feature": "bbox_diag_m",
+        "op": "<=",
+        "value": 30.0
+      }
+    ]
+  },
+  "params": {
+    "ztol_m": 1e-05
+  },
+  "targets": [
+    {
+      "primitive": "box",
+      "dims_from": "slab_aabb",
+      "basis": "measured"
+    }
+  ],
+  "acceptance": {
+    "volume_rel_max": 0.02,
+    "hausdorff_max_m": 0.002
+  },
+  "provenance": {
+    "derived_from": "mill/recon.py:fit_prismatic_boxes",
+    "why": "游戏资产里的结构件（导轨、支架、板件）绝大多数是棱柱叠层；该规则命中后可直接产出解析 B-rep，图纸尺寸才是实测而非估。",
+    "validated_on": "（必填：在哪个语料上验证过；空着等于没验证）"
+  }
+}

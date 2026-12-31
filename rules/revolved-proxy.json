@@ -1,0 +1,48 @@
+{
+  "rule_schema_version": "0.1.0",
+  "id": "revolved-proxy",
+  "title": "回转体代理（细长且平面占比中等的轴类）",
+  "priority": 20,
+  "op": "fit_cylinder_proxy",
+  "applies_when": {
+    "all_of": [
+      {
+        "feature": "watertight",
+        "op": "==",
+        "value": true
+      },
+      {
+        "feature": "planar_area_ratio",
+        "op": "<",
+        "value": 0.9
+      },
+      {
+        "feature": "aspect_ratio",
+        "op": ">=",
+        "value": 4.0
+      },
+      {
+        "feature": "face_count",
+        "op": ">=",
+        "value": 64
+      }
+    ]
+  },
+  "params": {},
+  "targets": [
+    {
+      "primitive": "cylinder",
+      "dims_from": "bbox_min_section_and_max_axis",
+      "basis": "measured"
+    }
+  ],
+  "acceptance": {
+    "volume_rel_max": 0.35,
+    "hausdorff_max_m": 0.02
+  },
+  "provenance": {
+    "derived_from": "mill/rules.py:op_cylinder_proxy",
+    "why": "轴/销/杆类网格无法用叠层盒表达，用最小截面为直径、最长轴为高的圆柱代理，阈值相应放宽并在图纸上标注为代理轮廓。",
+    "validated_on": "尚未在资产库上批量验证（acceptance 为初值，标定前提未审）"
+  }
+}

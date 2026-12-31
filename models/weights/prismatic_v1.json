@@ -1,0 +1,91 @@
+{
+ "model": "asset-mill/prismatic-logreg",
+ "version": "1.0.0",
+ "features": [
+  "planar_area_ratio",
+  "z_monotone_ratio",
+  "genus_proxy",
+  "log_faces",
+  "log_aspect",
+  "log_min_thick",
+  "log_diag"
+ ],
+ "mean": [
+  0.47385020955668433,
+  0.589657565396694,
+  0.010101010101010102,
+  7.276621710901188,
+  2.6275565184126,
+  1.117063754129345,
+  1.8691028549892854
+ ],
+ "std": [
+  0.42531327583365663,
+  0.3656167605252729,
+  0.0999948983496128,
+  3.8963466085984364,
+  4.008780428364216,
+  1.9062226000003875,
+  2.0360781889243103
+ ],
+ "weights": [
+  1.308536755350561,
+  1.0730682254713404,
+  0.05117598320786544,
+  -4.00744438983911,
+  -2.8228930632254494,
+  -0.7432192707865765,
+  -1.8984067587491156
+ ],
+ "bias": -7.5393561986314985,
+ "hyperparams": {
+  "epochs": 4000,
+  "lr": 0.35,
+  "l2": 0.001,
+  "init": "zeros",
+  "randomness": "none"
+ },
+ "metrics": {
+  "train_n": 99,
+  "val_n": 34,
+  "auc": 1.0,
+  "accuracy": 1.0,
+  "recall_pos": 1.0,
+  "recall_neg": 1.0
+ },
+ "ablation_single_feature_auc": {
+  "planar_area_ratio": 0.9107,
+  "z_monotone_ratio": 0.9107
+ },
+ "val_ci": {
+  "auc": 1.0,
+  "ci95": [
+   1.0,
+   1.0
+  ],
+  "iters": 2000,
+  "n_pos": 6,
+  "n_neg": 28,
+  "note": "样本量小，区间宽度就是诚实性的一部分"
+ },
+ "premise_audit": {
+  "val_n": 34,
+  "val_pos": 6,
+  "val_neg": 28,
+  "min_val_required": 30,
+  "enough_samples": true,
+  "assess_findings": [
+   "样本 1 < 30，组内基线不可估",
+   "组内取值全相同（唯一值 1）：所谓基线就是那个常数"
+  ],
+  "calibratable_claim": true
+ },
+ "verdict": "样本量不达标（val 正 6 / 负 28，<30）：AUC 仅作观察值，不得据此把权重接入主链；先扩语料再判",
+ "provenance": {
+  "corpus_sha256": "2e57743e481340fac8e67f2cae288875bb422df7057601cd9c7e6d9464737cba",
+  "split_ledger": "4b5543eced259be6036f43e0a20d50e0053252e917ddbe84d7d9ceaa6f5297f3",
+  "val_list": "8bead8e0fbd5fb40b4ce2dd6f63cc048925e3c56cf1e62ec39a694629d00e8f8",
+  "seed": 42,
+  "trained_on": "local corpus only"
+ }
+}

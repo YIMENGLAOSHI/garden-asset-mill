@@ -68,3 +68,28 @@
 - Determinism 三包**未附带 LICENSE 文件**，因此本仓对由它们派生的图纸一律标
   `allows_derivative=false`，G0 门禁判红，产出仅限本地参考、不得分发。
   这不是保守，是现状：许可未声明就没有分发依据。
+
+## 本轮新增的复用与数据来源
+
+| 来源 | 学的是什么 | 落到哪里 |
+|---|---|---|
+| score-universal-ir `rules/*.json` + `schema/rule.schema.json` | 规则即数据：新族加 JSON 不改代码 | `rules/`、`schema/rule.v0.1.schema.json`、`mill/rules.py` |
+| score-universal-ir `scoreir/ai_output_guard.py` | 生成物形态护栏先于数值门禁 | `mill/guard.py` |
+| score-universal-ir `scoreir/calibration.py` | 标定前审计四个前提，否则标定是在制造误差 | `mill/calib.py` |
+| score-universal-ir `meta_audit + mutation` | 判据是否真响应由实测决定 | `mill/mutation.py` |
+| score-universal-ir `models/split_asap.py` | 分层划分 + 固定 seed + 相对路径清单入 sha256 台账 | `models/split.py` |
+| score-universal-ir `corpus/expand.py` | 每条语料登记来源与许可，不过的不入语料 | `corpus/export.py`、`mill/license.py` |
+
+### 本地资产库台账（一律以本地字节为准，不依赖在线接口）
+
+| 目录 | 内容 | 取法 | 许可判定 |
+|---|---|---|---|
+| `D:\github-music\garden-sand3d-adapter\_dl\s3d_samples` | 319 个 `.usda` 游戏资产 | 既有本地 | 根目录无 LICENSE，逐模型 UNKNOWN -> 不入语料 |
+| `D:\github-music\asset-libraries\assimp-testmodels` | 844 文件 136.7 MB，gltf/obj/fbx/lwo/mdl/... | git sparse clone | 仓库 MIT；但逐模型许可多为 UNKNOWN |
+| `D:\github-music\asset-libraries\gltf-khronos` | 2646 文件 1.45 GB，224 gltf + 129 glb | codeload tar.gz，`sha256=aecd54d3…` | 逐模型：CC-BY-4.0 / CC0 / CC-BY-NC 混合 |
+| `D:\github-music\asset-libraries\gltf-old` | 1755 文件 1.70 GB | codeload tar.gz | 逐模型混合 |
+| `D:\github-music\asset-libraries\trimesh-models` | obj/stl/ply/gltf 通用件 | codeload tar.gz | 抽样 97 件全为 CC-BY-NC -> 不入语料 |
+| `D:\github-music\asset-libraries\scad3dlib` | 66 个 `.scad` 参数化库 | git clone | MIT；需 OpenSCAD 求值，本切片只登记不解析 |
+
+专有/未解析格式（fbx、lwo、mdl、3ds、dae、blend、max）**只登记不解析**，
+不提供"看起来支持"的假接口；`mill/formats.py` 的 `REGISTERED_ONLY` 列出清单。

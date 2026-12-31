@@ -1,0 +1,74 @@
+{
+ "sand3d-samples": {
+  "id": "sand3d-samples",
+  "kind": "game_asset_library",
+  "root": "D:\\github-music\\garden-sand3d-adapter\\_dl\\s3d_samples",
+  "origin": "Sandflow / sand3d 导出样本（本地既有）",
+  "license_spdx": null,
+  "root_license_spdx": "NOT_FOUND",
+  "license_evidence": {},
+  "license_mode": "per_model"
+ },
+ "assimp-testmodels": {
+  "id": "assimp-testmodels",
+  "kind": "multi_format_test_corpus",
+  "root": "D:\\github-music\\asset-libraries\\assimp-testmodels",
+  "origin": "https://github.com/assimp/assimp test/models",
+  "license_spdx": null,
+  "root_license_spdx": "MIT",
+  "license_evidence": {
+   "file": "LICENSE",
+   "sha256": "21195d410708b82757d3e34c3a40c427f6e59339da862e9480d4fcdc79b7a1bd",
+   "head": "Open Asset Import Library (assimp) Copyright (c) 2006-2026, assimp team All rights reserved. Redistribution and use of t"
+  },
+  "license_mode": "per_model"
+ },
+ "bosl2": {
+  "id": "bosl2",
+  "kind": "parametric_cad",
+  "root": "D:\\github-music\\asset-libraries\\scad3dlib",
+  "origin": "https://github.com/revarbat/BOSL2",
+  "license_spdx": null,
+  "root_license_spdx": "MIT",
+  "license_evidence": {
+   "file": "LICENSE",
+   "sha256": "bf2313b6ba4478547e0f8c61e73369b6f851a8fbd9a758a3b8c71932022b71e0",
+   "head": "BSD 2-Clause License Copyright (c) 2017-2019, Revar Desmera All rights reserved. Redistribution and use in source and bi"
+  },
+  "license_mode": "per_model"
+ },
+ "gltf-khronos": {
+  "id": "gltf-khronos",
+  "kind": "engine_ready_gltf",
+  "root": "D:\\github-music\\asset-libraries\\gltf-khronos",
+  "origin": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+  "license_spdx": null,
+  "root_license_spdx": "NOT_FOUND",
+  "license_evidence": {},
+  "license_mode": "per_model"
+ },
+ "gltf-old": {
+  "id": "gltf-old",
+  "kind": "engine_ready_gltf",
+  "root": "D:\\github-music\\asset-libraries\\gltf-old",
+  "origin": "https://github.com/KhronosGroup/glTF-Sample-Models",
+  "license_spdx": null,
+  "root_license_spdx": "NOT_FOUND",
+  "license_evidence": {},
+  "license_mode": "per_model"
+ },
+ "trimesh-models": {
+  "id": "trimesh-models",
+  "kind": "general_mesh_library",
+  "root": "D:\\github-music\\asset-libraries\\trimesh-models",
+  "origin": "https://github.com/mikedh/trimesh models",
+  "license_spdx": null,
+  "root_license_spdx": "MIT",
+  "license_evidence": {
+   "file": "trimesh-main/LICENSE.md",
+   "sha256": "fe27b5ef8710676cc85255da28a32f394e2ef3f4ce47075a1c732a9ea1d7bd03",
+   "head": "The MIT License (MIT) Copyright (c) 2023 Michael Dawson-Haggerty Permission is hereby granted, free of charge, to any pe"
+  },
+  "license_mode": "per_model"
+ }
+}
