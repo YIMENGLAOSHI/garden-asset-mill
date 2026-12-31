@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.determinism.org/interop/scene-ir.v0.1.schema.json",
+  "title": "Determinism Canonical Scene IR v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scene_schema_version", "project_id", "coordinate_profile", "units", "entities", "relationships"],
+  "properties": {
+    "scene_schema_version": {"const": "0.1.0"},
+    "project_id": {"type": "string", "minLength": 3},
+    "name": {"type": "string"},
+    "coordinate_profile": {"const": "DCS-1"},
+    "units": {
+      "type": "object", "additionalProperties": false,
+      "required": ["length", "angle"],
+      "properties": {"length": {"const": "m"}, "angle": {"const": "rad"}}
+    },
+    "entities": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["canonical_id", "name", "entity_type", "transform", "geometry"],
+        "properties": {
+          "canonical_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]+$"},
+          "name": {"type": "string"},
+          "parent_id": {"type": ["string", "null"]},
+          "entity_type": {"enum": ["assembly", "part", "fixture", "equipment"]},
+          "transform": {
+            "type": "object", "additionalProperties": false,
+            "required": ["translation_m", "rotation_xyzw", "scale"],
+            "properties": {
+              "translation_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+              "rotation_xyzw": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+              "scale": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 3, "maxItems": 3}
+            }
+          },
+          "geometry": {
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["kind", "dimensions_m"], "properties": {"kind": {"const": "box"}, "dimensions_m": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 3, "maxItems": 3}}},
+              {"type": "object", "additionalProperties": false, "required": ["kind", "radius_m", "height_m"], "properties": {"kind": {"const": "cylinder"}, "radius_m": {"type": "number", "exclusiveMinimum": 0}, "height_m": {"type": "number", "exclusiveMinimum": 0}, "segments": {"type": "integer", "minimum": 12, "maximum": 256}}},
+              {"type": "object", "additionalProperties": false, "required": ["kind", "asset_uri"], "properties": {"kind": {"const": "mesh"}, "asset_uri": {"type": "string", "pattern": "^(?!/)(?!.*\\.\\.)([A-Za-z0-9_. -]+/)*[A-Za-z0-9_. -]+$"}, "fidelity": {"enum": ["L1_exact_geometry", "L2_approximate", "L3_visual_only"]}}}
+            ]
+          },
+          "part_number": {"type": "string"},
+          "material": {"type": "string"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "properties": {"type": "object"}
+        }
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {"type": "object", "additionalProperties": false, "required": ["relationship_id", "kind", "source_id", "target_id"], "properties": {"relationship_id": {"type": "string"}, "kind": {"enum": ["contains", "mates", "drives", "references", "attached_to"]}, "source_id": {"type": "string"}, "target_id": {"type": "string"}, "properties": {"type": "object"}}}
+    },
+    "source_metadata": {"type": "object"}
+  }
+}

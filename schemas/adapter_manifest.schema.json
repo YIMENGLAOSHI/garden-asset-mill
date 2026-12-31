@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.determinism.org/interop/adapter-manifest.v0.2.schema.json",
+  "title": "Determinism Interop Adapter Manifest v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "adapter_id",
+    "adapter_version",
+    "protocol_versions",
+    "status",
+    "host",
+    "transport",
+    "capabilities",
+    "formats",
+    "identity_policy",
+    "coordinate_profiles"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": "0.2.0"
+    },
+    "adapter_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$"
+    },
+    "adapter_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][a-zA-Z0-9.-]+)?$"
+    },
+    "protocol_versions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "protocol_defined",
+        "reference_skeleton",
+        "host_smoke_tested",
+        "conformant",
+        "production_supported"
+      ]
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "name",
+        "version_range",
+        "api_entrypoint"
+      ],
+      "properties": {
+        "family": {
+          "enum": [
+            "game_engine",
+            "dcc",
+            "mechanical_cad",
+            "bim",
+            "visualization",
+            "other",
+            "geometry_kernel",
+            "mesh_io",
+            "physics_backend"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version_range": {
+          "type": "string",
+          "minLength": 1
+        },
+        "api_entrypoint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "transport": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "stdio_jsonl",
+          "websocket_local",
+          "in_process"
+        ]
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "project.context.read",
+          "scene.import",
+          "scene.export",
+          "scene.validate",
+          "scene.diff",
+          "scene.patch.apply",
+          "geometry.mesh.read",
+          "geometry.mesh.write",
+          "geometry.brep.read",
+          "geometry.brep.write",
+          "assembly.read",
+          "assembly.write",
+          "kinematics.read",
+          "kinematics.write",
+          "animation.read",
+          "animation.write",
+          "materials.read",
+          "materials.write",
+          "drawing.2d.generate",
+          "cad.step_ap242.import",
+          "cad.step_ap242.export",
+          "bim.ifc43.import",
+          "bim.ifc43.export",
+          "simulation.deterministic.playback",
+          "simulation.physical.solve",
+          "native_roundtrip"
+        ]
+      }
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "direction",
+          "fidelity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "import",
+              "export",
+              "both"
+            ]
+          },
+          "fidelity": {
+            "enum": [
+              "L0_exact_semantic",
+              "L1_exact_geometry",
+              "L2_approximate",
+              "L3_visual_only",
+              "unsupported"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "identity_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "persistent_canonical_id",
+        "mapping_store"
+      ],
+      "properties": {
+        "persistent_canonical_id": {
+          "type": "boolean"
+        },
+        "mapping_store": {
+          "enum": [
+            "native_property",
+            "sidecar",
+            "external_database",
+            "none"
+          ]
+        }
+      }
+    },
+    "coordinate_profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profile_id",
+          "handedness",
+          "up_axis",
+          "forward_axis",
+          "length_unit"
+        ],
+        "properties": {
+          "profile_id": {
+            "type": "string"
+          },
+          "handedness": {
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "up_axis": {
+            "enum": [
+              "X",
+              "Y",
+              "Z",
+              "-X",
+              "-Y",
+              "-Z"
+            ]
+          },
+          "forward_axis": {
+            "enum": [
+              "X",
+              "Y",
+              "Z",
+              "-X",
+              "-Y",
+              "-Z"
+            ]
+          },
+          "length_unit": {
+            "type": "string"
+          },
+          "angle_unit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_objects": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_message_bytes": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "supports_cancel": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tested_matrix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "host_version",
+          "platform",
+          "test_status"
+        ],
+        "properties": {
+          "host_version": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "test_status": {
+            "enum": [
+              "not_run",
+              "smoke_pass",
+              "p0_pass",
+              "p1_pass",
+              "failed"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

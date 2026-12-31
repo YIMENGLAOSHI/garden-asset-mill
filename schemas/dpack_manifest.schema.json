@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.determinism.org/interop/dpack-manifest.v0.2.schema.json",
+  "title": "DPack Manifest v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dpack_version",
+    "project_id",
+    "revision",
+    "created_utc",
+    "canonical_profile",
+    "payloads",
+    "extensions",
+    "provenance"
+  ],
+  "properties": {
+    "dpack_version": {
+      "const": "0.2.0"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 3
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "created_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "canonical_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coordinate_profile",
+        "length_unit",
+        "mass_unit",
+        "time_unit",
+        "angle_unit",
+        "matrix_layout",
+        "quaternion_order"
+      ],
+      "properties": {
+        "coordinate_profile": {
+          "const": "DCS-1"
+        },
+        "length_unit": {
+          "const": "m"
+        },
+        "mass_unit": {
+          "const": "kg"
+        },
+        "time_unit": {
+          "const": "s"
+        },
+        "angle_unit": {
+          "const": "rad"
+        },
+        "matrix_layout": {
+          "const": "row-major-column-vector"
+        },
+        "quaternion_order": {
+          "const": "xyzw"
+        }
+      }
+    },
+    "payloads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "path",
+          "media_type",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "device_ir",
+              "geometry",
+              "scene",
+              "cad_model",
+              "bim_model",
+              "drawing",
+              "native_project",
+              "report",
+              "attachment"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*\\.\\.)([A-Za-z0-9_. -]+/)*[A-Za-z0-9_. -]+$"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canonical_entity_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fidelity": {
+            "enum": [
+              "L0_exact_semantic",
+              "L1_exact_geometry",
+              "L2_approximate",
+              "L3_visual_only",
+              "unsupported"
+            ]
+          }
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source_adapter",
+        "source_host",
+        "conversion_steps"
+      ],
+      "properties": {
+        "source_adapter": {
+          "type": "string"
+        },
+        "source_host": {
+          "type": "string"
+        },
+        "conversion_steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "operation",
+              "adapter_version",
+              "timestamp"
+            ],
+            "properties": {
+              "operation": {
+                "type": "string"
+              },
+              "adapter_version": {
+                "type": "string"
+              },
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

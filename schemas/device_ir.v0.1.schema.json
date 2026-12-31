@@ -1,0 +1,455 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/device_ir.v0.1.schema.json",
+  "title": "Game Device Intermediate Representation (Device IR) v0.1",
+  "description": "Strict schema bridging deterministic game mechanisms (DeterminismPack A1-A10) to practical engineering, hardware/SIL/HIL, safety, and manufacturing/BOM specifications.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "metadata",
+    "unit_and_scale_mapping",
+    "determinism_runtime",
+    "topology_and_actuators",
+    "sensors_and_io",
+    "state_machine",
+    "safety_interlocks",
+    "reality_envelope",
+    "bom_and_dfm_summary",
+    "provenance"
+  ],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "device_id",
+        "name",
+        "category",
+        "author",
+        "created_at",
+        "source_engine",
+        "source_asset_path",
+        "description"
+      ],
+      "properties": {
+        "schema_version": { "const": "0.1" },
+        "device_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{2,63}$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "gate_door",
+            "platform_lift",
+            "turntable_rotary",
+            "linkage_arm",
+            "conveyor_slider",
+            "launch_trigger",
+            "gripper_clamp",
+            "other"
+          ]
+        },
+        "author": { "type": "string", "minLength": 1 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "source_engine": { "type": "string", "minLength": 1 },
+        "source_asset_path": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 }
+      }
+    },
+    "unit_and_scale_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coordinate_system",
+        "spatial_scale_gameplay_to_meters",
+        "time_scale_gameplay_to_seconds",
+        "mass_scale_gameplay_to_kg",
+        "gravity_gameplay_units_s2",
+        "gravity_physical_m_s2"
+      ],
+      "properties": {
+        "coordinate_system": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["handedness", "up_axis", "forward_axis"],
+          "properties": {
+            "handedness": { "type": "string", "enum": ["left_handed", "right_handed"] },
+            "up_axis": { "type": "string", "enum": ["+Y", "+Z", "-Y", "-Z"] },
+            "forward_axis": { "type": "string", "enum": ["+Z", "+X", "-Z", "-X", "+Y", "-Y"] }
+          }
+        },
+        "spatial_scale_gameplay_to_meters": { "type": "number", "exclusiveMinimum": 0 },
+        "time_scale_gameplay_to_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "mass_scale_gameplay_to_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "gravity_gameplay_units_s2": { "type": "number" },
+        "gravity_physical_m_s2": { "type": "number" },
+        "notes": { "type": "string" }
+      }
+    },
+    "determinism_runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "logic_clock_hz",
+        "fixed_dt_seconds",
+        "max_substeps_per_frame",
+        "numeric_representation",
+        "entity_id_source",
+        "registry_type",
+        "a_level_checklist_status"
+      ],
+      "properties": {
+        "logic_clock_hz": { "type": "integer", "minimum": 10, "maximum": 1000 },
+        "fixed_dt_seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.1 },
+        "max_substeps_per_frame": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "numeric_representation": {
+          "type": "string",
+          "enum": ["float32", "float64", "fix32_q16_16", "fix64_q32_32"]
+        },
+        "entity_id_source": { "type": "string", "minLength": 1 },
+        "registry_type": { "type": "string", "minLength": 1 },
+        "a_level_checklist_status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"],
+          "properties": {
+            "A1": { "$ref": "#/$defs/checkStatus" },
+            "A2": { "$ref": "#/$defs/checkStatus" },
+            "A3": { "$ref": "#/$defs/checkStatus" },
+            "A4": { "$ref": "#/$defs/checkStatus" },
+            "A5": { "$ref": "#/$defs/checkStatus" },
+            "A6": { "$ref": "#/$defs/checkStatus" },
+            "A7": { "$ref": "#/$defs/checkStatus" },
+            "A8": { "$ref": "#/$defs/checkStatus" },
+            "A9": { "$ref": "#/$defs/checkStatus" },
+            "A10": { "$ref": "#/$defs/checkStatus" }
+          }
+        }
+      }
+    },
+    "topology_and_actuators": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "joint_type",
+          "parent_link",
+          "child_link",
+          "axis",
+          "actuator_type",
+          "home_position",
+          "limits"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "name": { "type": "string", "minLength": 1 },
+          "joint_type": {
+            "type": "string",
+            "enum": ["prismatic", "revolute", "continuous", "fixed"]
+          },
+          "parent_link": { "type": "string", "minLength": 1 },
+          "child_link": { "type": "string", "minLength": 1 },
+          "axis": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number" },
+              { "type": "number" },
+              { "type": "number" }
+            ],
+            "minItems": 3,
+            "maxItems": 3,
+            "items": false
+          },
+          "actuator_type": {
+            "type": "string",
+            "enum": [
+              "servo_motor",
+              "stepper_motor",
+              "linear_actuator",
+              "pneumatic",
+              "hydraulic",
+              "manual",
+              "none"
+            ]
+          },
+          "home_position": { "type": "number" },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "position_unit",
+              "position_min",
+              "position_max",
+              "max_velocity",
+              "max_acceleration",
+              "max_jerk",
+              "max_effort",
+              "effort_unit",
+              "duty_cycle_percent"
+            ],
+            "properties": {
+              "position_unit": { "type": "string", "enum": ["m", "rad"] },
+              "position_min": { "type": "number" },
+              "position_max": { "type": "number" },
+              "max_velocity": { "type": "number", "minimum": 0 },
+              "max_acceleration": { "type": "number", "minimum": 0 },
+              "max_jerk": { "type": "number", "minimum": 0 },
+              "max_effort": { "type": "number", "minimum": 0 },
+              "effort_unit": { "type": "string", "enum": ["N", "N_m"] },
+              "duty_cycle_percent": { "type": "number", "minimum": 0, "maximum": 100 }
+            }
+          }
+        }
+      }
+    },
+    "sensors_and_io": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "signal_type",
+          "protocol",
+          "unit",
+          "range_min",
+          "range_max",
+          "poll_rate_hz",
+          "mapped_joint_id"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "name": { "type": "string", "minLength": 1 },
+          "direction": { "type": "string", "enum": ["input", "output", "bidirectional"] },
+          "signal_type": {
+            "type": "string",
+            "enum": ["digital", "analog", "encoder", "bus", "safety_input"]
+          },
+          "protocol": { "type": "string", "minLength": 1 },
+          "unit": { "type": "string", "minLength": 1 },
+          "range_min": { "type": "number" },
+          "range_max": { "type": "number" },
+          "poll_rate_hz": { "type": "number", "exclusiveMinimum": 0 },
+          "mapped_joint_id": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["initial_state", "tick_rate_hz", "states"],
+      "properties": {
+        "initial_state": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+        "tick_rate_hz": { "type": "integer", "minimum": 10, "maximum": 1000 },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "timeout_ticks", "allowed_transitions"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+              "description": { "type": "string", "minLength": 1 },
+              "timeout_ticks": { "type": ["integer", "null"], "minimum": 1 },
+              "allowed_transitions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["event", "target_state", "guard"],
+                  "properties": {
+                    "event": { "type": "string", "minLength": 1 },
+                    "target_state": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+                    "guard": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "safety_interlocks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e_stop", "fail_safe_state", "interlocks"],
+      "properties": {
+        "e_stop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hardware_e_stop_required",
+            "max_stop_time_ms",
+            "max_stop_distance_m",
+            "action"
+          ],
+          "properties": {
+            "hardware_e_stop_required": { "type": "boolean" },
+            "max_stop_time_ms": { "type": "number", "exclusiveMinimum": 0 },
+            "max_stop_distance_m": { "type": "number", "minimum": 0 },
+            "action": { "type": "string", "minLength": 1 }
+          }
+        },
+        "fail_safe_state": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+        "interlocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "condition", "trigger_source", "action", "recovery_mode"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+              "condition": { "type": "string", "minLength": 1 },
+              "trigger_source": { "type": "string", "minLength": 1 },
+              "action": { "type": "string", "minLength": 1 },
+              "recovery_mode": {
+                "type": "string",
+                "enum": ["auto_retry", "manual_reset", "power_cycle_and_home"]
+              }
+            }
+          }
+        },
+        "compliance_notes": { "type": "string" }
+      }
+    },
+    "reality_envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sensor_noise_sigma",
+        "communication_latency_ms_max",
+        "communication_jitter_ms_max",
+        "packet_loss_timeout_ms",
+        "mechanical_backlash",
+        "actuator_deadzone",
+        "friction_model"
+      ],
+      "properties": {
+        "sensor_noise_sigma": { "type": "number", "minimum": 0 },
+        "communication_latency_ms_max": { "type": "number", "minimum": 0 },
+        "communication_jitter_ms_max": { "type": "number", "minimum": 0 },
+        "packet_loss_timeout_ms": { "type": "number", "exclusiveMinimum": 0 },
+        "mechanical_backlash": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "unit"],
+          "properties": {
+            "value": { "type": "number", "minimum": 0 },
+            "unit": { "type": "string", "enum": ["m", "mm", "rad", "deg"] }
+          }
+        },
+        "actuator_deadzone": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "unit"],
+          "properties": {
+            "value": { "type": "number", "minimum": 0 },
+            "unit": { "type": "string", "enum": ["m", "mm", "rad", "deg", "N", "N_m", "percent"] }
+          }
+        },
+        "friction_model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["static_coeff", "kinetic_coeff", "viscous_damping"],
+          "properties": {
+            "static_coeff": { "type": "number", "minimum": 0 },
+            "kinetic_coeff": { "type": "number", "minimum": 0 },
+            "viscous_damping": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "bom_and_dfm_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "estimated_total_cost",
+        "standard_parts_ratio_percent",
+        "primary_materials",
+        "manufacturing_processes",
+        "estimated_assembly_minutes",
+        "key_items"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "estimated_total_cost": { "type": "number", "minimum": 0 },
+        "standard_parts_ratio_percent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "primary_materials": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "manufacturing_processes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "estimated_assembly_minutes": { "type": "number", "minimum": 0 },
+        "key_items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["part_name", "qty", "spec", "is_standard"],
+            "properties": {
+              "part_name": { "type": "string", "minLength": 1 },
+              "qty": { "type": "integer", "minimum": 1 },
+              "spec": { "type": "string", "minLength": 1 },
+              "is_standard": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_repo_or_pack",
+        "source_files",
+        "determinism_hash_algo",
+        "order_fingerprint_hex",
+        "ir_sha256",
+        "revision_note"
+      ],
+      "properties": {
+        "source_repo_or_pack": { "type": "string", "minLength": 1 },
+        "source_files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "determinism_hash_algo": { "const": "FNV-1a-64" },
+        "order_fingerprint_hex": {
+          "type": ["string", "null"],
+          "pattern": "^0x[0-9a-fA-F]{16}$"
+        },
+        "ir_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "revision_note": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "checkStatus": {
+      "type": "string",
+      "enum": ["pass", "pending", "exempt", "not_required"]
+    }
+  }
+}

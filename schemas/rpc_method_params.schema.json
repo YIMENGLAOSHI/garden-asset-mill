@@ -1,0 +1,424 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.determinism.org/interop/rpc-method-params.v0.2.schema.json",
+  "title": "Determinism Interop RPC Method Parameters",
+  "$defs": {
+    "adapter.hello": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "client"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "string"
+            },
+            "max": {
+              "type": "string"
+            }
+          }
+        },
+        "client": {
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "adapter.capabilities.get": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "project.context.get": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includeSelection": {
+          "type": "boolean"
+        },
+        "includeUnits": {
+          "type": "boolean"
+        }
+      }
+    },
+    "scene.export": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "destinationUri",
+        "scope",
+        "payloadRoles"
+      ],
+      "properties": {
+        "destinationUri": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "selection",
+                "document",
+                "collection",
+                "entity_ids"
+              ]
+            },
+            "entityIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "collectionId": {
+              "type": "string"
+            }
+          }
+        },
+        "payloadRoles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "device_ir",
+              "geometry",
+              "scene",
+              "cad_model",
+              "bim_model",
+              "drawing",
+              "native_project",
+              "report",
+              "attachment"
+            ]
+          }
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "object"
+        }
+      }
+    },
+    "scene.import": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "packageUri",
+        "baseRevision",
+        "conflictPolicy",
+        "dryRun"
+      ],
+      "properties": {
+        "packageUri": {
+          "type": "string"
+        },
+        "baseRevision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conflictPolicy": {
+          "enum": [
+            "fail",
+            "keep_native",
+            "overwrite_canonical"
+          ]
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "lossyConversionAck": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "object"
+        }
+      }
+    },
+    "scene.validate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target"
+      ],
+      "properties": {
+        "target": {
+          "type": "object",
+          "required": [
+            "kind",
+            "uri"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "document",
+                "dpack"
+              ]
+            },
+            "uri": {
+              "type": "string"
+            }
+          }
+        },
+        "rulesets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "strict": {
+          "type": "boolean"
+        }
+      }
+    },
+    "scene.diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "targetUri",
+        "baseRevision"
+      ],
+      "properties": {
+        "targetUri": {
+          "type": "string"
+        },
+        "baseRevision": {
+          "type": "string"
+        },
+        "includeGeometryMetrics": {
+          "type": "boolean"
+        }
+      }
+    },
+    "scene.patch.apply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseRevision",
+        "patch",
+        "dryRun"
+      ],
+      "properties": {
+        "baseRevision": {
+          "type": "string"
+        },
+        "patch": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "op",
+              "path"
+            ],
+            "properties": {
+              "op": {
+                "enum": [
+                  "add",
+                  "remove",
+                  "replace",
+                  "move",
+                  "copy",
+                  "test"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "additionalProperties": true
+          }
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "conflictPolicy": {
+          "enum": [
+            "fail",
+            "keep_native",
+            "overwrite_canonical"
+          ]
+        }
+      }
+    },
+    "drawing.generate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "drawingIds",
+        "outputFormats",
+        "destinationUri"
+      ],
+      "properties": {
+        "drawingIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "outputFormats": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "pdf",
+              "dxf",
+              "svg",
+              "dwg",
+              "step_ap242",
+              "ifc43"
+            ]
+          }
+        },
+        "destinationUri": {
+          "type": "string"
+        },
+        "templateId": {
+          "type": "string"
+        },
+        "options": {
+          "type": "object"
+        }
+      }
+    },
+    "simulation.run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "inputTraceUri",
+        "tickStart",
+        "tickEnd"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "deterministic_replay",
+            "physical_solve",
+            "kinematic_preview"
+          ]
+        },
+        "inputTraceUri": {
+          "type": "string"
+        },
+        "tickStart": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tickEnd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dtNumerator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dtDenominator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "solverProfile": {
+          "type": "string"
+        },
+        "numericProfile": {
+          "enum": [
+            "float32",
+            "float64",
+            "fix32_q16_16",
+            "fix64_q32_32"
+          ]
+        }
+      }
+    },
+    "job.get": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId"
+      ],
+      "properties": {
+        "jobId": {
+          "type": "string"
+        }
+      }
+    },
+    "job.cancel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId"
+      ],
+      "properties": {
+        "jobId": {
+          "type": "string"
+        }
+      }
+    },
+    "adapter.shutdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "geometry.export_gltf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "destinationUri"
+      ],
+      "properties": {
+        "target": {
+          "type": "object",
+          "required": [
+            "kind",
+            "uri"
+          ],
+          "properties": {
+            "kind": {
+              "const": "dpack"
+            },
+            "uri": {
+              "type": "string"
+            }
+          }
+        },
+        "destinationUri": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

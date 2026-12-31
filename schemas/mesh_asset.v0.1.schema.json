@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.determinism.org/interop/mesh-asset.v0.1.schema.json",
+  "title": "DCS-1 Triangle Mesh Asset v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mesh_schema_version", "coordinate_profile", "units", "vertices_m", "triangles"],
+  "properties": {
+    "mesh_schema_version": {"const": "0.1.0"},
+    "coordinate_profile": {"const": "DCS-1"},
+    "units": {"const": "m"},
+    "vertices_m": {"type": "array", "minItems": 3, "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}},
+    "triangles": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0}}},
+    "normals": {"type": "array", "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}}
+  }
+}
