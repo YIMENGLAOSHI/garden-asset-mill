@@ -55,11 +55,13 @@ python -m unittest discover -s tests -p "test_*.py"
 
 ## 当前真实状态
 
-- 往复门 DeviceIR 走通 S2→S5，产出逐件 DXF/SVG/STEP + BOM + 加工清单。
+- 往复门 DeviceIR 走通 S0→S5：产出 13 个工件（3 零件 DXF + 3 SVG + **3 个真 STEP** + BOM + 加工清单 + scene_ir + device_ir.sealed）。
+- **自用交付流程**：`python tools/make_delivery.py` 产出自包含交付目录（`index.html` + `BASIS.md` + `MANIFEST.json` + `RECEIPT.json` + 图纸原件）。G0 双轨：`internal_only` 需人工显式签署才放行（签署原话入台账），`distribution` **独立判定、当前为 RED**，自用不会让它变绿。
 - S3 在**上游自带的样例 IR 里查出安全包络自相矛盾**：声明急停距离 0.08 m／时间 250 ms，
   但 `max_acceleration=1.6 m/s²` 从 0.8 m/s 停住实际需要 0.20 m／500 ms。G3 判红，不自行改数。
 - 图纸产物因来源包未声明许可，G0 判红 → **仅限本地参考，不得分发**。
-- 参数化重建的适用域是棱柱类零件；非棱柱件由 G2 残差退回并给出量化理由。
+- 参数化重建适用域：叠层棱柱 / 带孔棱柱 / 回转体代理；其余由 G2 残差退回并给量化理由。
+- **S2 扩规则族的实测是负面结论**：225 件同批对照，旧口径 48 通过（41.7%）→ 新口径 49（42.6%），仅 +1 件。探针显示真正流失在 S1（103 件判不水密），而其中绝大多数 `gap/diag >= 1e-3` 是**真实开壳**（assimp/trimesh 测试夹具本身就是 1-2 个三角形的平面），拒绝是正确的。下一个杠杆是给单面片加厚（solidify），不是继续加规则族。
 
 
 ## 与 score-universal-ir 的对照：要不要训练 / 权重 / 约束

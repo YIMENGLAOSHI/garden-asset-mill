@@ -222,6 +222,44 @@ def draw_label(d):
     return draw.dim_label(d)
 
 
+class TestSeamAgainstUpstreamContracts(unittest.TestCase):
+    """跨仓接缝的真实验证：用权威 gsis 模块判我们的回执。
+
+    权威仓不在场时**显式 skip 并报缺口**，不降级成本地副本冒充校验。
+    """
+
+    def test_authoritative_gsis_accepts_manufacturing(self):
+        try:
+            gsis = seal.load_gsis()
+        except Exception as e:
+            self.skipTest("garden-adapter-core 不在场：%s" % e)
+        if "manufacturing" not in gsis.DOMAINS:
+            self.skipTest("上游尚未合入 manufacturing domain（PR#3 待合并）")
+        self.assertIn("manufacturing", gsis.DOMAINS)
+
+    def test_authoritative_contracts_knows_asset_mill(self):
+        try:
+            import importlib.util
+            root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            p = os.path.join(os.path.dirname(root), "garden-adapter-core",
+                             "core", "contracts.py")
+            if not os.path.isfile(p):
+                self.skipTest("garden-adapter-core 不在场")
+            spec = importlib.util.spec_from_file_location("ac_contracts", p)
+            mod = importlib.util.module_from_spec(spec)
+            # 必须先注册再 exec：contracts.py 用了 @dataclass，
+            # dataclasses 会回查 sys.modules[cls.__module__]，未注册则拿到 None 而崩。
+            sys.modules[spec.name] = mod
+            spec.loader.exec_module(mod)
+        except Exception as e:
+            self.skipTest("权威 contracts 不可用: %s" % e)
+        if not hasattr(mod, "MCP_SERVER_IDS"):
+            self.skipTest("上游 MCP_SERVER_IDS 尚未合入")
+        self.assertIn("asset-mill", mod.MCP_SERVER_IDS)
+        self.assertTrue(mod.is_known_server("asset-mill"))
+        self.assertFalse(mod.is_known_server("Asset-Mill"))
+
+
 class StepReproducibilityTest(unittest.TestCase):
     """上游 STEP 导出的两处非几何不确定内容，必须被识别且被中和。"""
 

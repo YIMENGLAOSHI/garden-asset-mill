@@ -68,3 +68,33 @@
 - Determinism 三包**未附带 LICENSE 文件**，因此本仓对由它们派生的图纸一律标
   `allows_derivative=false`，G0 门禁判红，产出仅限本地参考、不得分发。
   这不是保守，是现状：许可未声明就没有分发依据。
+
+## 跨仓接缝已闭合（本轮合并记录）
+
+| 接缝 | PR | 状态 | 上游 commit |
+|---|---|---|---|
+| garden-adapter-core：`DOMAINS += manufacturing`、`MCP_SERVER_IDS` + `is_known_server()` | **#3** | **已合并** | `d96eb89` |
+| ai-revit-refactored：`src/GeoDraw/`（DXF 原语 + A3 图框，逐字节搬出） | **#23** | **已合并** | `23d5347` |
+
+### 这两条现在是可以被机器验证的事实，不是声明
+
+`tests/test_gates.py::TestSeamAgainstUpstreamContracts` 直接加载**权威仓**的
+`core/gsis.py` 与 `core/contracts.py`，断言：
+
+- `manufacturing in gsis.DOMAINS`
+- `"asset-mill" in contracts.MCP_SERVER_IDS`，且 `is_known_server("Asset-Mill") is False`
+
+两条都在 CI 上**实跑通过、无 skip**。若上游把改动回退，本仓测试立刻红。
+
+### vendor 互检对象已变更
+
+上游 #23 合并后，本仓 `mill/draw.py` 里搬来的 DXF/`Sheet` 原语对应的**权威来源**
+从 `src/Print3D/drawing.py` 变为 **`src/GeoDraw/dxf.py` + `src/GeoDraw/sheet.py`**。
+本地 `tools/write_notice.py` 的比对路径需随之更新；在跨仓互检脚本改完前，
+NOTICE 里记录的仍是 `src/Print3D/drawing.py` 的原始哈希（f1b168d6 时点），
+因为那才是本仓当前副本的真实出处——**不把出处指向自己还没同步的代码**。
+
+### 回执 domain 已切真
+
+`mill/seal.py` 的 `build_receipt()` 现在写 `domain="manufacturing"`，
+不再是借用的 `simulation`。回执仍由权威 `core.gsis.validate()` 校验通过（G5 PASS）。

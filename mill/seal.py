@@ -152,7 +152,12 @@ def build_receipt(*, experiment_id: str, subject_digest: str, toolchain_commit: 
                   outputs: dict, metrics: dict, status: str, limitations: list,
                   data_origin: str = "derived_from_asset", fixture_only: bool = False,
                   deterministic: bool = True, artifacts: list = None) -> dict:
-    """产出满足 GSIS v0.1 的回执。domain 用 simulation（当前枚举无制造类，见 PR 提案）。"""
+    """产出满足 GSIS v0.1 的回执。
+
+    domain 用 `manufacturing`：该枚举值由本仓接入时提出，已在
+    garden-adapter-core PR#3 合入（squash d96eb89）。此前只能借 `simulation`，
+    那会让"这是一条仿真结论"的误读进入回执正文。
+    """
     gsis = load_gsis()
     if not (isinstance(toolchain_commit, str) and len(toolchain_commit) == 40
             and all(c in "0123456789abcdef" for c in toolchain_commit)):
@@ -160,7 +165,7 @@ def build_receipt(*, experiment_id: str, subject_digest: str, toolchain_commit: 
                          % (toolchain_commit,))
     receipt = gsis.make_receipt(
         experiment_id=experiment_id,
-        domain="simulation",
+        domain="manufacturing",
         status=status,
         entity={"id": "asset-mill-pipeline", "version": PACK_VERSION,
                 "name": "游戏资产 -> 工程图纸 流水线"},

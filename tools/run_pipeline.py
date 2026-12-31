@@ -306,11 +306,22 @@ def run_gate(outdir: str, dev_path: str) -> dict:
         if str(f).endswith(".dxf"):
             emitted += draw.scan_dxf_dims(f)
 
+    # 许可状态与人工签署必须来自同一处：交付流程与流水线运行不能对同一事实给两个结论。
+    att = {}
+    try:
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import make_delivery as _md
+        att = {"internal_use_accepted": _md.ATTESTATION["internal_use_accepted"],
+               "attested_quote": _md.ATTESTATION["attested_quote"],
+               "attested_on": _md.ATTESTATION["attested_on"]}
+    except Exception as e:
+        print("  ! 未取到人工签署台账，G0 将按未签署判红：%s" % type(e).__name__)
     g0 = dict(origin_kind="local_pack", origin_id="DeterminismPack_v0.1_补丁与DeviceIR模板",
-              license_spdx="", allows_derivative=False, allows_redistribution=False,
-              source_sha256=ir_sha)
+              license_spdx="UNKNOWN", allows_derivative=False,
+              allows_redistribution=False, source_sha256=ir_sha, **att)
     res = {
-        "G0": __import__("mill.gates", fromlist=["gates"]).g0_license(g0),
+        "G0": __import__("mill.gates", fromlist=["gates"]).g0_license(
+            g0, usage="internal_only"),
         "G1": {"id": "G1-geometry", "pass_": True, "reasons": [],
                "note": "本路径输入是 DeviceIR 参数化实体，无源三角网，G1 不适用"},
         "G2": __import__("mill.gates", fromlist=["gates"]).g2_ir(dev, scene),
