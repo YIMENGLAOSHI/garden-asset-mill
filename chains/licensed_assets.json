@@ -1,0 +1,26 @@
+{
+  "acquired": "2026-12-31",
+  "source": "https://commons.wikimedia.org",
+  "note": "CC0 可自由使用；CC BY 4.0 须署名。署名信息随条目保存，出图时进 NOTICE。",
+  "items": [
+    {
+      "title": "File:Nagasaki torii shrine.stl",
+      "license": "CC BY 4.0",
+      "usage_terms": "Creative Commons Attribution 4.0",
+      "artist": "Microsoft",
+      "size_kb": 386
+    },
+    {
+      "title": "File:Shinto-torii-3dfile.stl",
+      "license": "CC0",
+      "usage_terms": "Creative Commons Zero, Public Domain Dedication",
+      "artist": "Nesnad",
+      "size_kb": 13556
+    }
+  ],
+  "verdict": {
+    "watertight_after_solidify": false,
+    "blocking_defect": "nonmanifold_edges（源网格自带，加厚缝合只是继承）",
+    "conclusion": "现有 S1/S2 无法把这些真实游戏级单面壳判成可加工实体；不得为了过门放宽水密判据"
+  }
+}

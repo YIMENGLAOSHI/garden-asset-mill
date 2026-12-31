@@ -442,3 +442,90 @@ def repair(mesh: dict, vol_tol: float = 1e-9) -> dict:
         "conserved": rel <= vol_tol,
         "accepted": (rel <= vol_tol) and after["watertight"] and not after["scale_anomaly"],
     }
+
+
+def thicken_shell(mesh: dict, t: float = 0.002) -> dict:
+    """把**单面壳**加厚成可量尺寸的实体（游戏资产几乎都是开壳）。
+
+    做法：沿逐顶点法向偏移 t 得到内壳，再把边界环（只被一个三角形用到的
+    边）用四边形缝合。缝合后水密，于是 S1 的水密+体积守恒门禁才有得判。
+
+    注意出图语义：这样得到的实体，厚度 t 是**工艺参数**而不是模型本来的
+    尺寸，所以图上必须写明是"实体化包络"，不能冒充原始设计尺寸。
+    """
+    pts = list(mesh["points"])
+    tris = [tuple(x) for x in mesh["triangles"]]
+    n = len(pts)
+    # 逐顶点法向 = 相邻面法向之和（不除面积，够用且稳定）
+    nrm = [[0.0, 0.0, 0.0] for _ in range(n)]
+    used = {}
+    for a, b, c in tris:
+        pa, pb, pc = pts[a], pts[b], pts[c]
+        ux = [pb[i] - pa[i] for i in range(3)]
+        vx = [pc[i] - pa[i] for i in range(3)]
+        f = (ux[1] * vx[2] - ux[2] * vx[1],
+             ux[2] * vx[0] - ux[0] * vx[2],
+             ux[0] * vx[1] - ux[1] * vx[0])
+        for i in range(3):
+            nrm[a][i] += f[i]
+            nrm[b][i] += f[i]
+            nrm[c][i] += f[i]
+        used[(a, b)] = used.get((a, b), 0) + 1
+        used[(b, c)] = used.get((b, c), 0) + 1
+        used[(c, a)] = used.get((c, a), 0) + 1
+    out_pts = list(pts)                                  # 外壳 = 原顶点
+    nl = []
+    for i, q in enumerate(pts):
+        vx, vy, vz = nrm[i]
+        L = (vx * vx + vy * vy + vz * vz) ** 0.5
+        if L < 1e-18:
+            nl.append((0.0, 0.0, 0.0))
+            out_pts.append(q)
+        else:
+            nl.append((vx / L, vy / L, vz / L))
+            out_pts.append((q[0] - nl[i][0] * t, q[1] - nl[i][1] * t,
+                            q[2] - nl[i][2] * t))
+    out_tris = []
+    seen_f = set()
+
+    def _add(fa):
+        # 缝合片与原面/内壳面可能完全重合，重复面会直接造出非流形边
+        if fa in seen_f:
+            return
+        seen_f.add(fa)
+        out_tris.append(fa)
+
+    for a, b, c in tris:
+        _add((a, b, c))
+    for a, b, c in tris:                                  # 内壳反向
+        _add((a + n, c + n, b + n))
+    for (a, b), k in used.items():                        # 边界缝合
+        if k == 1:
+            _add((a, b, b + n))
+            _add((a, b + n, a + n))
+    return {"points": out_pts, "triangles": out_tris,
+            "meters_per_unit": mesh.get("meters_per_unit", 1.0),
+            "up_axis_src": mesh.get("up_axis_src", "Z")}
+
+
+def solidify_game_shell(mesh: dict, t_frac: float = 0.004,
+                        snap_round: int = 6) -> dict:
+    """游戏/扫描资产 → 可判定实体。返回 {mesh, wall_m, diag_m, audit}。
+
+    壁厚按**模型对角线比例**给，因为游戏模型常是归一化单位或单位未声明，
+    绝对毫米数没有意义。残余开边用坐标量化对齐收口（这是真实的修复动作，
+    不是放宽门禁：结果里的 open_edges 与 volume 都照常交给 S1 判）。
+    """
+    bb0 = bbox(mesh["points"]) if "points" in mesh else None
+    if bb0 is None:
+        raise ValueError("空网格")
+    diag = ((bb0[3] - bb0[0]) ** 2 + (bb0[4] - bb0[1]) ** 2
+            + (bb0[5] - bb0[2]) ** 2) ** 0.5 or 1.0
+    w = diag * t_frac
+    m2 = thicken_shell(mesh, t=w)
+    q = 10 ** snap_round
+    pts = [tuple(round(x * q) / q for x in vv) for vv in m2["points"]]
+    m3 = dict(m2, points=pts)
+    rep = repair(m3)
+    return {"mesh": rep["mesh"], "wall_m": w, "diag_m": diag,
+            "audit": rep["audit_after"], "volume_rel_change": rep["volume_rel_change"]}
