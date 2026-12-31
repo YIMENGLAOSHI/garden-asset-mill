@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "date": "2026-12-31",
+      "change": "recon.fit_prismatic_boxes 分层归属：闭区间 -> 半开区间 (a, b]",
+      "why": "切平面顶点同时进上下两层，上层 slab 吃进下层整块 XY 轮廓，支架件残差被算成 294.8%（真实 1.69%）",
+      "affected_metric": "prismatic-stack 残差 / G2 通过率",
+      "before_after": {
+        "sample": 118,
+        "old_rule_pass": 48,
+        "new_rule_pass": 50,
+        "sand3d_pass": "13 -> 16"
+      },
+      "comparability": "此前发布的 17.5% / 41.7%->42.6% 数字基于错误分层，不可与本次直接比较"
+    }
+  ]
+}

@@ -40,7 +40,12 @@ def read_obj(path: str) -> dict:
 def read_stl(path: str) -> dict:
     with open(path, "rb") as f:
         head = f.read(84)
-    is_bin = head[5:80].rstrip(b"\x00").strip().lower() not in (b"solid", b"")
+    size = os.path.getsize(path)
+    # 判 ASCII / binary 不能靠头部文字：OpenSCAD 等写出的**二进制** STL
+    # 头 80 字节里常含 "solid"/程序名，旧启发式会把它当 ASCII 解析，
+    # 于是量出 1.86e34 mm 这种荒谬尺寸（实测踩过）。改用尺寸自洽判定。
+    n_try = int.from_bytes(head[80:84], "little") if len(head) >= 84 else -1
+    is_bin = (n_try >= 0 and size == 84 + 50 * n_try)
     pts, tris = [], []
     try:
         n = struct.unpack("<I", head[80:84])[0] if len(head) >= 84 else 0

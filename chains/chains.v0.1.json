@@ -327,16 +327,22 @@
         "G4"
       ],
       "modules": [
-        "需 OpenSCAD 求值器（本机无）"
+        "tools/eval_scad.py",
+        "mill/formats.py:read_stl",
+        "mill/recon.py",
+        "tools/make_mfg_pack.py"
       ],
       "outputs": [
-        "csg_evaluated",
-        "pdf_machining_atlas"
+        "pdf_machining_atlas",
+        "dxf_r12"
       ],
       "license_precondition": "BOSL2 为 MIT，可派生",
-      "status": "declared_not_run",
-      "evidence": "66 个 .scad 已落盘，但无求值器，未产出几何",
-      "tests": []
+      "status": "implemented",
+      "evidence": "examples/bracket.scad（本仓原创）经 OpenSCAD 2026.10.05（官方 sha512 校验一致）求值 -> 二进制 STL（208 顶点/420 面，OpenSCAD 自报 manifold、Genus=2，与设计的 2 个通孔一致）-> S1 水密 -> 棱柱叠层 2 盒 -> 重建体积残差 1.69% -> G2 通过 -> 1 页 A3 加工图 + 1 个 DXF，图签代级=加工级；见 build/c8/c8_report.json 与 build/smoke/加工图册.pdf",
+      "tests": [
+        "tests/test_gates.py",
+        "tests/test_intake_guard.py"
+      ]
     },
     {
       "id": "C9-proprietary-register-only",
@@ -366,6 +372,56 @@
       "status": "declared_not_run",
       "evidence": "刻意不做假接口：不解析就不声称支持",
       "tests": []
+    },
+    {
+      "id": "C10-local-private-intake",
+      "title": "本地私有资产（含自行下载的解包模型）→ 本地图纸",
+      "input_formats": [
+        "obj",
+        "gltf",
+        "glb",
+        "stl",
+        "ply",
+        "dae",
+        "fbx",
+        "usda"
+      ],
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S4",
+        "S5"
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "tools/intake_local.py",
+        "mill/formats.py",
+        "mill/license.py",
+        "tools/make_mfg_pack.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12",
+        "local_manifest"
+      ],
+      "license_precondition": "强制 internal_only 且带 provenance_unverified 水印；distribution 永久 RED，签署也不改变",
+      "provenance": {
+        "derived_from": "本轮交付约束讨论",
+        "why": "用户自行下载的第三方解包资产只可自用；把边界做成机器约束比靠人记住更可靠",
+        "validated_on": "tests/test_intake_guard.py"
+      },
+      "status": "implemented",
+      "evidence": "intake_local/ 已被 .gitignore 排除；守卫测试断言 git index 中不得出现该目录任何文件",
+      "tests": [
+        "tests/test_intake_guard.py"
+      ]
     }
   ]
 }

@@ -20,8 +20,9 @@ from reportlab.lib.pagesizes import A3          # noqa: E402
 from reportlab.pdfbase import pdfmetrics        # noqa: E402
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont  # noqa: E402
 from reportlab.pdfgen import canvas             # noqa: E402
+from reportlab.lib import colors                # noqa: E402
 
-from mill import draw, geom, holes, seal        # noqa: E402
+from mill import draw, formats, geom, holes, recon, seal  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
@@ -50,7 +51,26 @@ def part_from_submesh(name, mesh, idx, material="待指定"):
                       "cv": h["circle_cv"], "axis": h["axis"],
                       "pos": [h["center"][0] * 1000.0, h["center"][1] * 1000.0]})
     shape = ("板类" if H < L * 0.18 else ("轴类" if W < L * 0.25 and H < L * 0.25 else "块类"))
+    # 图纸代级：图上的尺寸能否直接拿去加工，取决于**重建残差**，
+    # 不取决于网格画得多漂亮。v0.3 把 CAD_BUILD=illustrative 只写进 report
+    # 而不印在图上，是同一个坑；我不能只批评别人。
+    resid = None
+    if a["watertight"]:
+        bx = recon.fit_prismatic_boxes(rep["mesh"])
+        if bx:
+            resid = recon.measure_residual(rep["mesh"], bx, holes_=hs)["volume_rel"]
+    if not a["watertight"]:
+        grade = "示意级·开壳，仅外形包络尺寸"
+    elif resid is None:
+        grade = "示意级·无法重建校核"
+    elif resid <= 0.02:
+        grade = "加工级"
+    elif resid <= 0.10:
+        grade = "复核级·尺寸需人工确认"
+    else:
+        grade = "代理级·仅供示形"
     return {"no": "MP-%02d" % idx, "name": name, "shape": shape,
+            "residual": resid, "grade": grade,
             "L": L, "W": W, "H": H, "material": material,
             "watertight": a["watertight"], "holes": kinds,
             "verts": a["vertices"], "tris": a["triangles"],
@@ -130,6 +150,16 @@ def sheet(c, pp, asset, idx, total, stamp):
     c.setFont(FONT, 7.4)
     c.drawString(M + 10, H - M - 49,
                  "尺寸由源网格实测（basis=measured），按 GB/T 1804-m 给公差；未注圆角 R1。")
+    g = pp.get("grade", "未判定")
+    bad = ("示意" in g) or ("代理" in g)
+    c.setFillColor(colors.HexColor("#b3261e" if bad else "#1b5e20"))
+    c.drawString(M + 10, H - M - 67,
+                 "图纸代级：%s%s　→　%s"
+                 % (g,
+                    "" if pp.get("residual") is None else
+                    "（重建体积残差 %.2f%%）" % (pp["residual"] * 100.0),
+                    "可据此加工" if not bad else "不可直接加工，需人工建模复核"))
+    c.setFillColor(colors.black)
     c.line(M + 10, H - M - 56, W - M - 316, H - M - 56)
 
     rx = W - M - 300                     # 右区左边界
@@ -267,7 +297,19 @@ def build(assets, outdir, per_asset=8):
     index, dxf_count = [], 0
     for path in assets:
         name = os.path.basename(path)
-        sc = geom.parse_usda_scene(path)
+        # 旧版这里写死 parse_usda_scene，于是 make_mfg_pack 只吃 USDA：
+        # C8 的 STL 与 C10 的第三方解包格式（dae/fbx/glb）根本进不了图册。
+        # 现在按扩展名分派，USDA 保留多子网格，其余走通用 loader 单网格。
+        if path.lower().endswith((".usda", ".usd")):
+            sc = geom.parse_usda_scene(path)
+        else:
+            src = formats.load(path)
+            if not src.get("triangles"):
+                continue
+            mpu = src.get("meters_per_unit") or 1.0
+            pts = [(x * mpu, y * mpu, z * mpu) for x, y, z in src["points"]]
+            sc = {"meshes": [{"name": os.path.splitext(name)[0],
+                              "points": pts, "triangles": src["triangles"]}]}
         if not sc["meshes"]:
             continue
         stamp = seal.sha256_file(path)[:12]
@@ -299,9 +341,11 @@ def build(assets, outdir, per_asset=8):
                       "drawn": len(made),
                       "parts": [{"no": q["no"], "name": q["name"], "shape": q["shape"],
                                  "L": round(q["L"], 1), "W": round(q["W"], 1),
-                                 "H": round(q["H"], 1), "holes": len(q["holes"]),
-                                 "watertight": q["watertight"],
-                                 "volume_cm3": round(q["volume_cm3"], 1)} for q in made]})
+                                  "H": round(q["H"], 1), "holes": len(q["holes"]),
+                                  "watertight": q["watertight"], "grade": q["grade"],
+                                  "residual": None if q["residual"] is None
+                                  else round(q["residual"], 5),
+                                  "volume_cm3": round(q["volume_cm3"], 1)} for q in made]})
     c.save()
     return index, pdfp, dxf_count
 
@@ -313,9 +357,40 @@ def _dxf_circle(xc, yc, r, seg=32):
     return draw.dxf_poly(pts, "HOLE")
 
 
+EXTS = (".usda", ".usd", ".obj", ".stl", ".ply", ".gltf", ".glb", ".dae", ".fbx")
+
+
+def expand(inputs):
+    files = []
+    for x in inputs:
+        if os.path.isdir(x):
+            for dp, ds, fs in os.walk(x):
+                ds[:] = [d for d in ds if d != "__pycache__"]
+                files += [os.path.join(dp, f) for f in fs
+                          if f.lower().endswith(EXTS)]
+        else:
+            files += sorted(glob.glob(x))
+    return sorted(set(files))
+
+
 if __name__ == "__main__":
+    import argparse
+    import glob
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    print("用法见 build()")
+    ap = argparse.ArgumentParser(description="零件加工图册（每子网格一页 A3）+ DXF")
+    ap.add_argument("--assets", nargs="+", required=True, help="模型文件或目录")
+    ap.add_argument("--outdir", required=True)
+    ap.add_argument("--per-asset", type=int, default=8)
+    a = ap.parse_args()
+    fs = expand(a.assets)
+    print("输入 %d 个模型" % len(fs))
+    idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset)
+    g = {}
+    for it in idx:
+        for q in it["parts"]:
+            g[q["grade"]] = g.get(q["grade"], 0) + 1
+    print("图纸 %d 页 / DXF %d 个 -> %s" % (sum(i["drawn"] for i in idx), nd, pdfp))
+    print("代级分布:", g or "-")

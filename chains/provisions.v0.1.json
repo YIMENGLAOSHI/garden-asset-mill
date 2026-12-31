@@ -1,0 +1,231 @@
+{
+  "provision_version": "0.1.0",
+  "title": "链路依赖矩阵 —— 每条链需要什么、装什么、缺什么",
+  "note": "制度化含义：链路可运行性不是口头判断，而是可探测、可复算、进 CI 的事实。",
+  "python_env": "仓库不假设系统 Python；探测顺序 = 当前解释器 -> PROVISION_PYTHON 环境变量",
+  "kinds": {
+    "python": "pip 包，可 --install 自动补",
+    "binary": "外部可执行程序，需自行安装或走环境包镜像",
+    "repo": "同账号其它仓（跨仓接缝）",
+    "data": "本地数据源目录"
+  },
+  "requirements": [
+    {
+      "id": "jsonschema",
+      "kind": "python",
+      "module": "jsonschema",
+      "chains": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C7",
+        "C9"
+      ],
+      "purpose": "schema 校验（rule/device_ir/scene_ir/mesh_asset）",
+      "install": "python -m pip install jsonschema",
+      "blocking": true
+    },
+    {
+      "id": "numpy",
+      "kind": "python",
+      "module": "numpy",
+      "dist": "numpy",
+      "chains": [
+        "C1",
+        "C2",
+        "C3",
+        "C5",
+        "C6"
+      ],
+      "purpose": "网格数值计算",
+      "install": "python -m pip install numpy",
+      "blocking": false
+    },
+    {
+      "id": "trimesh",
+      "kind": "python",
+      "module": "trimesh",
+      "chains": [
+        "C2",
+        "C3",
+        "C10"
+      ],
+      "purpose": "专有/少见格式回退后端（fbx/3ds/dae 等，受 pyassimp 限制）",
+      "install": "python -m pip install trimesh",
+      "blocking": false
+    },
+    {
+      "id": "cadquery",
+      "kind": "python",
+      "module": "cadquery",
+      "chains": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "purpose": "解析 B-rep 与 STEP 导出（缺则 STEP 如实报未产）",
+      "install": "python -m pip install cadquery",
+      "blocking": false
+    },
+    {
+      "id": "ifcopenshell",
+      "kind": "python",
+      "module": "ifcopenshell",
+      "chains": [
+        "C6"
+      ],
+      "purpose": "scene_ir → IFC4.3 出口",
+      "install": "python -m pip install ifcopenshell",
+      "blocking": true
+    },
+    {
+      "id": "reportlab",
+      "kind": "python",
+      "module": "reportlab",
+      "chains": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5"
+      ],
+      "purpose": "A3 加工图册与交付 PDF（含 CJK 字体 STSong-Light）",
+      "install": "python -m pip install reportlab",
+      "blocking": true
+    },
+    {
+      "id": "pymupdf",
+      "kind": "python",
+      "module": "pymupdf",
+      "chains": [
+        "C5"
+      ],
+      "purpose": "PDF 帧 -> PNG（视觉自检也依赖它）",
+      "install": "python -m pip install pymupdf",
+      "blocking": true
+    },
+    {
+      "id": "pillow",
+      "kind": "python",
+      "module": "PIL",
+      "dist": "Pillow",
+      "chains": [
+        "C5"
+      ],
+      "purpose": "图像缩放与像素级自检",
+      "install": "python -m pip install Pillow",
+      "blocking": true
+    },
+    {
+      "id": "imageio-ffmpeg",
+      "kind": "python",
+      "module": "imageio_ffmpeg",
+      "chains": [
+        "C5"
+      ],
+      "purpose": "自带 ffmpeg 二进制，用于 MP4 编码",
+      "install": "python -m pip install imageio-ffmpeg",
+      "blocking": true
+    },
+    {
+      "id": "ffmpeg",
+      "kind": "binary",
+      "cmd": "ffmpeg",
+      "chains": [
+        "C5"
+      ],
+      "purpose": "视频编码（可由 imageio-ffmpeg 提供，故不强制 PATH）",
+      "install": "pip 的 imageio-ffmpeg 已自带；或走环境包镜像",
+      "blocking": false
+    },
+    {
+      "id": "openscad",
+      "kind": "binary",
+      "cmd": "openscad",
+      "chains": [
+        "C8"
+      ],
+      "purpose": "求值 .scad 生成 CSG 几何",
+      "install": "已安装并校验官方 sha512；未装则下载 OpenSCAD-2026.10.05-x86-64.zip",
+      "blocking": true,
+      "paths": [
+        "D:\\\\github-music\\\\bin\\\\openscad\\\\OpenSCAD-2026.10.05-x86-64\\\\openscad.exe"
+      ]
+    },
+    {
+      "id": "freecad",
+      "kind": "binary",
+      "cmd": "freecad",
+      "chains": [
+        "C7"
+      ],
+      "purpose": "TechDraw / 打印切片相关后端",
+      "install": "安装 FreeCAD（本仓走 garden-freecad-adapter 桥）",
+      "blocking": false
+    },
+    {
+      "id": "blender",
+      "kind": "binary",
+      "cmd": "blender",
+      "chains": [
+        "C5"
+      ],
+      "purpose": "可选：更高品质的效果渲染（缺则用本仓零依赖光栅器）",
+      "install": "安装 Blender",
+      "blocking": false
+    },
+    {
+      "id": "garden-adapter-core",
+      "kind": "repo",
+      "path": "../garden-adapter-core/core/gsis.py",
+      "chains": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C7"
+      ],
+      "purpose": "GSIS 回执权威契约（不 fork，取不到即报错）",
+      "install": "git clone https://github.com/YIMENGLAOSHI/garden-adapter-core",
+      "blocking": true
+    },
+    {
+      "id": "garden-openbim-adapter",
+      "kind": "repo",
+      "path": "../garden-openbim-adapter/tools/ir_to_ifc.py",
+      "chains": [
+        "C6"
+      ],
+      "purpose": "BIM-IR → IFC / Revit 出口",
+      "install": "git clone https://github.com/YIMENGLAOSHI/garden-openbim-adapter",
+      "blocking": true
+    },
+    {
+      "id": "asset-library-sand3d",
+      "kind": "data",
+      "path": "D:/github-music/garden-sand3d-adapter/_dl/s3d_samples",
+      "chains": [
+        "C1",
+        "C5"
+      ],
+      "purpose": "真实游戏资产输入（319 个 USDA）",
+      "install": "已落盘；缺则跑 sand3d 采集脚本",
+      "blocking": false
+    },
+    {
+      "id": "intake-local",
+      "kind": "data",
+      "path": "intake_local",
+      "chains": [
+        "C10"
+      ],
+      "purpose": "本地私有资产入口（含自行下载的解包模型）",
+      "install": "自建目录并放入文件；本目录已 gitignore，永不入库",
+      "blocking": false
+    }
+  ]
+}

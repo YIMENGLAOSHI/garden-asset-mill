@@ -80,7 +80,12 @@ def fit_prismatic_boxes(mesh: dict, ztol: float = 1e-5) -> list:
             lvl.append(z)
     boxes = []
     for a, b in zip(lvl, lvl[1:]):
-        s = [p for p in pts if a - ztol <= p[2] <= b + ztol]
+        # 半开区间 (a, b]：切平面上的顶点属于**下层实体的顶面**，
+        # 两端闭区间会让上层 slab 的包围盒吃进下层的整块 XY 轮廓，
+        # 于是「小板+窄筋」被拟合成两块满尺寸板（实测残差 295%）。
+        s = [q for q in pts if a < q[2] <= b + ztol]
+        if len(s) < 3:
+            s = [q for q in pts if a - ztol <= q[2] <= b + ztol]
         if len(s) < 3:
             continue
         x0 = min(p[0] for p in s)

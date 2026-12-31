@@ -4,3 +4,6 @@ __pycache__/
 io/
 delivery/
 
+
+# 本地私有资产入口：绝不入库、绝不分发
+intake_local/
