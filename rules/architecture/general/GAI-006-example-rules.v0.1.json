@@ -1,0 +1,31 @@
+{
+  "rule_set_id": "GAI-GENERAL-CONSTRAINTS",
+  "version": "0.1.0",
+  "description": "Illustrative modelling constraints only; not building-code or structural-design rules.",
+  "rules": [
+    {
+      "rule_id": "GAI-MODEL-COLUMN-SUPPORT-001",
+      "version": "0.1.0",
+      "description": "A human-confirmed structural column should have at least one explicitly represented support relation for review.",
+      "relation_type": "supported_by",
+      "severity": "warning",
+      "failure_action": "request_review",
+      "min_count": 1,
+      "scope": "element_class",
+      "element_class": "structural_column",
+      "direction": "source"
+    },
+    {
+      "rule_id": "GAI-MODEL-BEAM-END-RELATION-001",
+      "version": "0.1.0",
+      "description": "A human-confirmed structural beam should have at least one explicitly represented endpoint relation for review.",
+      "relation_type": "connected_to",
+      "severity": "warning",
+      "failure_action": "request_review",
+      "min_count": 1,
+      "scope": "element_class",
+      "element_class": "structural_beam",
+      "direction": "either"
+    }
+  ]
+}
