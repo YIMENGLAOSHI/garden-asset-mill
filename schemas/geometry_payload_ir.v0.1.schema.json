@@ -1,0 +1,20 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"GAI Geometry Payload IR v0.1","type":"object","additionalProperties":false,
+ "required":["payload_id","schema_version","representation","encoding","source_asset_id","source_node_path","unit","coordinate_frame","transform_4x4","content_sha256","vertex_count","face_count","payload"],
+ "properties":{
+  "payload_id":{"type":"string","minLength":1},"schema_version":{"const":"0.1.0"},
+  "representation":{"const":"triangle_mesh"},"encoding":{"const":"inline_json"},
+  "source_asset_id":{"type":"string","minLength":1},"source_node_path":{"type":"string"},
+  "unit":{"enum":["m","mm","cm","ft","in","unknown"]},
+  "coordinate_frame":{"type":"string","minLength":1},
+  "transform_4x4":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}}},
+  "content_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+  "vertex_count":{"type":"integer","minimum":1},"face_count":{"type":"integer","minimum":1},
+  "payload":{"type":"object","additionalProperties":false,"required":["points","triangles"],"properties":{
+   "points":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/vec3"}},
+   "triangles":{"type":"array","minItems":1,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"integer","minimum":0}}}
+  }},"immutability":{"const":"content-addressed"}
+ },
+ "$defs":{"vec3":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}}}
+}
