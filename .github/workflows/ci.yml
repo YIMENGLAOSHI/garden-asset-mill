@@ -31,3 +31,25 @@ jobs:
         run: python chains/validate_chains.py
       - name: 仓内证据校验（跨仓字节互检属本地任务，见 NOTICE 说明）
         run: python tools/check_notice.py
+
+  # 主路径保持零依赖，因此 gate 里绘图类测试会 skip。skip 不等于验过：
+  # 这个 job 专门装上绘图依赖，让出图规矩（图号语法、层/类别注册表、
+  # 索引套可生成）在 CI 上真正执行，而不是只在我本机跑过。
+  drawings:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装绘图与实体化工具链
+        run: python -m pip install --quiet numpy Pillow trimesh pymeshfix jsonschema
+      - name: 绘图依赖在场时全部测试必须真跑（禁止 skip）
+        run: python tools/ci_check_noskip.py
+      - name: 出图规矩注册表自检
+        run: python tools/check_conventions.py
+      - name: 合成装配体跑通索引套与带图号图册
+        run: python tools/ci_smoke_keyplan.py

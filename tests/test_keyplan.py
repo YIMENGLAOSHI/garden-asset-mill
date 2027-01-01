@@ -13,7 +13,6 @@ import re
 import sys
 import unittest
 
-import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -50,20 +49,31 @@ class TestConventions(unittest.TestCase):
             seen[t] = k
 
 
+def _load_mk():
+    """make_key_plan 需要 numpy/trimesh/Pillow；CI 主路径刻意不装这些。
+
+    缺依赖时明确 skipTest（而不是静默通过），这样『没验到』在报告里可见。
+    """
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    try:
+        import make_key_plan
+    except Exception as e:                        # noqa: BLE001
+        raise unittest.SkipTest("绘图工具依赖未安装（%s），主路径保持零依赖"
+                                 % type(e).__name__)
+    return make_key_plan
+
+
 class TestNumbering(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        sys.path.insert(0, os.path.join(ROOT, "tools"))
-        import make_key_plan as mk
-        cls.mk = mk
+        cls.mk = _load_mk()
         parts = os.path.join(ROOT, "build", "edo_ga2")
         if not os.path.isdir(parts):
             raise unittest.SkipTest("构件目录属本地产物（build/ 不入库），干净克隆下跳过；"
                                     "语法规矩仍由 TestConventions 与 CI 校验")
         with open(os.path.join(parts, "namemap.json"), encoding="utf-8") as fh:
             nm = json.load(fh)
-        cls.mk = mk
-        cls.items = mk.assign_numbers(mk.load_items(parts, nm), "EDC")
+        cls.items = cls.mk.assign_numbers(cls.mk.load_items(parts, nm), "EDC")
 
     def test_every_item_numbered(self):
         self.assertTrue(self.items, "没有可编号的构件")
@@ -85,8 +95,7 @@ class TestNumberingSynthetic(unittest.TestCase):
     """CI 必跑：不依赖任何本地产物。"""
 
     def test_numbering_on_synthetic_names(self):
-        sys.path.insert(0, os.path.join(ROOT, "tools"))
-        import make_key_plan as mk
+        mk = _load_mk()
         names = {
             "a.stl": "03 | Copper roofs and gables_2",
             "b.stl": "B1 | Floor and stairs",
@@ -108,16 +117,15 @@ class TestNumberingSynthetic(unittest.TestCase):
 
     def test_inferred_codes_are_grammar_legal_and_flagged(self):
         """源命名无语义/无层码时：允许推断，但必须留下 basis 记账。"""
-        sys.path.insert(0, os.path.join(ROOT, "tools"))
-        import make_key_plan as mk
+        mk = _load_mk()
         items = [{"file": "Cube.040.stl", "node": "Cube.040", "lvl": "XX",
                   "lvl_basis": "", "cat0": "OT",
-                  "dims": np.array([40.0, 12.0, 12.0]),
-                  "c": np.array([0.0, 0.0, 0.0])},
+                  "dims": [40.0, 12.0, 12.0],
+                  "c": [0.0, 0.0, 0.0]},
                  {"file": "Icosphere.065.stl", "node": "Icosphere.065", "lvl": "XX",
                   "lvl_basis": "", "cat0": "OT",
-                  "dims": np.array([18.0, 18.0, 4.0]),
-                  "c": np.array([0.0, 0.0, 60.0])}]
+                  "dims": [18.0, 18.0, 4.0],
+                  "c": [0.0, 0.0, 60.0]}]
         out = mk.assign_numbers(items, "OTR")
         for it in out:
             self.assertTrue(GRAMMAR.match(it["code"]),
