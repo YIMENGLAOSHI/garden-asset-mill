@@ -43,6 +43,20 @@
         "total_solidified_components": 19736,
         "dropped_fragments": 120
       }
+    },
+    {
+      "date": "2026-12-31",
+      "change": "solidify_parts 增加资产范围收口 --qa-list / --declared-max",
+      "why": "灯笼包 README 写明含 demonstration garden scene：GLB 140 个节点，作者 QA 只声明 44 个资产对象。首版图册把 Garden earth、Sedge tuft 27/28 等布景当零件出图（零件并集折算回 5.0×2.48×5.03 m，而声明仅 1.14×1.32×1.48 m）",
+      "wrong_attempt": "先按体积离群值筛，误杀五重塔 Tier_01_ridge 11.7 m 檐与大鸟居 24 m 梁这类真实构件，已废弃该判据",
+      "final_rule": "以作者清单归一化名匹配为准（剔除 124 件），并保留 declared-max 作为兜底；单件比例必须换算回源单位再比，否则 1:5 出图时 20 m 地面被算成 4 m 躲过阈值（实测踩过）",
+      "verification": "收口后零件并集折算回真实 1.14×1.48×1.32 m，与声明逐轴吻合",
+      "affected_numbers": {
+        "lantern_types_before": 19,
+        "lantern_types_after": 11,
+        "excluded_scene_objects": 124,
+        "lantern_grade_after": "代理级 10 / 无法重建校核 1（仍无加工级）"
+      }
     }
   ]
 }
