@@ -90,7 +90,10 @@ def part_from_submesh(name, mesh, idx, material="待指定", unit_mult=1000.0):
     # 整体成型（增材打印 / 五轴减材代木蜡模）。这里按声明的机床工艺档案实测
     # 可制造性，通过则改判为复刻级，并把可反证的物理量印上图。
     replica = None
-    if grade.startswith("代理级") and REPLICA_PROFILE is not None:
+    # 凡是"水密但棱柱/回转体表达不了"的件都要走复刻判定。只挂在代理级后面会
+    # 漏掉「无法重建校核」那一类（拟不出盒的曲面件），实测五重塔 1:20 因此
+    # 少判了 160 余件（矩阵预测 191，图册只出 28）。
+    if grade.startswith(("代理级", "示意级·无法重建校核")) and REPLICA_PROFILE is not None:
         if UNDECLARED_UNITS:
             # 没有基准长度就没有"1.2mm 壁厚"这回事：归一化/无单位模型上
             # 做复刻判定等于用假数字盖章，直接跳过并在图上说明。
@@ -217,13 +220,20 @@ def sheet(c, pp, asset, idx, total, stamp):
                  + _basis_note)
     g = pp.get("grade", "未判定")
     bad = ("示意" in g) or ("代理" in g)
-    c.setFillColor(colors.HexColor("#b3261e" if bad else "#1b5e20"))
+    rp = g.startswith("复刻级")
+    c.setFillColor(colors.HexColor("#b3261e" if bad else
+                                   ("#0b5d3b" if rp else "#1b5e20")))
+    # 复刻级走的是"按 STL 整体成型"，此时棱柱拟合残差与判定无关；
+    # 把它印在同一行会让人读成"残差 99% 却可加工"，必须换成语义正确的说明。
+    if rp:
+        _res_note = "（棱柱拟合不适用，按 STL 实体成型）"
+        _verdict = "可按本表工艺整体成型（增材/五轴），非尺寸公差件"
+    else:
+        _res_note = ("" if pp.get("residual") is None else
+                     "（重建体积残差 %.2f%%）" % (pp["residual"] * 100.0))
+        _verdict = "可据此加工" if not bad else "不可直接加工，需人工建模复核"
     c.drawString(M + 10, H - M - 67,
-                 "图纸代级：%s%s　→　%s"
-                 % (g,
-                    "" if pp.get("residual") is None else
-                    "（重建体积残差 %.2f%%）" % (pp["residual"] * 100.0),
-                    "可据此加工" if not bad else "不可直接加工，需人工建模复核"))
+                 "图纸代级：%s%s　→　%s" % (g, _res_note, _verdict))
     c.setFillColor(colors.black)
     c.line(M + 10, H - M - 56, W - M - 316, H - M - 56)
 
