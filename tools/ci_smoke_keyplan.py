@@ -77,15 +77,20 @@ def main():
     if r.returncode:
         errs.append("零件图册生成失败：" + ((r.stdout or "") + (r.stderr or "")).strip()[-160:])
     else:
-        import pymupdf
-        d = pymupdf.open(os.path.join(out + "_atlas", "加工图册.pdf"))
-        n = d.page_count
-        hit = sum(1 for pg in d if "图号" in pg.get_text())
-        if n != len(cs):
-            errs.append("图册页数 %d ≠ 构件数 %d" % (n, len(cs)))
-        if hit != n:
-            errs.append("有 %d/%d 页未印图号" % (n - hit, n))
-        print("图册 %d 页，全部带图号：%s" % (n, hit == n))
+        try:
+            import pymupdf
+        except Exception as e:                    # noqa: BLE001
+            errs.append("无法反读图册核验图号（缺 PyMuPDF？%s）——核验未执行，"
+                        "不得当作通过" % type(e).__name__)
+        else:
+            d = pymupdf.open(os.path.join(out + "_atlas", "加工图册.pdf"))
+            n = d.page_count
+            hit = sum(1 for pg in d if "图号" in pg.get_text())
+            if n != len(cs):
+                errs.append("图册页数 %d ≠ 构件数 %d" % (n, len(cs)))
+            if hit != n:
+                errs.append("有 %d/%d 页未印图号" % (n - hit, n))
+            print("图册 %d 页，全部带图号：%s" % (n, hit == n))
     if errs:
         print("冒烟不合格：")
         for e in errs:
