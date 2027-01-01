@@ -8,14 +8,65 @@
       "license": "CC BY 4.0",
       "usage_terms": "Creative Commons Attribution 4.0",
       "artist": "Microsoft",
-      "size_kb": 386
+      "size_kb": 386,
+      "provenance": {
+        "status": "appearance_only",
+        "unit_basis": "STL 无单位元数据；实测包围盒 77.232×60.957×7.712，高度在 X 轴。按 1 单位=1cm 得 0.77 m，按 1 单位=0.1m 得 7.7 m，相差 100 倍，未选定。",
+        "reason": "身份已确认为长崎山王神社二之鸟居（石造，1924 年设立，距爆心约 800 m，笠石扭转约 12 度），但可及公开资料均无长宽数值；唯一出处为 1996 《長崎被爆50周年事業 被爆建造物等の記録》170 页，本次取不到正文。尺寸不可验证，不得自行选择读法，故只可作外观参考。",
+        "real_anchor": null,
+        "proportion_check": null,
+        "commons": {
+          "commons_text": "This famously resilient arch remained standing after the 1945 atomic bomb blast; source https://sketchfab.com/microsoft, {{Sketchfab|a3ea70d066f142e5882621e6e8104946}}",
+          "identified_subject": "长崎山王神社二之鸟居（一本柱鸟居），石造，1924(大正13)年10月随参道延长设立，距爆心约 800 m，爆风折断一柱、笠石扭转约 12 度",
+          "measured_bbox_units": [
+            77.232,
+            60.957,
+            7.712
+          ],
+          "height_axis": "X",
+          "real_anchor": null,
+          "anchor_search": "山王神社官方由绪页、长崎市观光协会、原爆资料馆遗构地图、维基均只述历史无长宽数值；唯一含尺寸的出处为『長崎被爆50周年事業 被爆建造物等の記録』(1996) 170 页，本次无法取到正文",
+          "verdict": "身份可确认但真实尺寸不可验证；STL 无单位，cm 与 0.1m 两种读法相差 100 倍，不得自行选择。不出加工图册"
+        }
+      }
     },
     {
       "title": "File:Shinto-torii-3dfile.stl",
       "license": "CC0",
       "usage_terms": "Creative Commons Zero, Public Domain Dedication",
       "artist": "Nesnad",
-      "size_kb": 13556
+      "size_kb": 13556,
+      "provenance": {
+        "status": "rejected",
+        "unit_basis": "作者把网格归一化到 1 单位（实测 1.001×0.809×0.149，高度在 X 轴），Commons 原文未声明任何真实尺寸。",
+        "reason": "该网格由单张照片经 Hi3DGen 生成，其幅高比 0.808 与原型平安神宮大鳥居的登录尺寸（高 24 m、幅 18 m，幅高比 0.750）相差 7.7%，纵深按真实高折算为 3.57 m 而实集约 2 m（约 +78%）。几何与登录尺寸矛盾，连外观参考也要注明这是 AI 生成件，故判 rejected。",
+        "real_anchor": "平安神宮大鳥居 高さ 24 m / 幅 18 m（国指定文化財 26-0129；神社官方图录同值）",
+        "proportion_check": {
+          "mesh": 0.808,
+          "real": 0.75,
+          "deviation": "+7.7% 宽，纵深约 +78%"
+        },
+        "commons": {
+          "commons_text": "This is a 3D file imagined from a bitmap of a torii gate by Hi3DGen; source File:Heian Shrine Torii Gate.JPG",
+          "nature": "单张照片经 AI 生成的网格，作者未声明尺寸，网格归一化到 1 单位",
+          "measured_bbox_units": [
+            1.001,
+            0.809,
+            0.149
+          ],
+          "height_axis": "X",
+          "real_anchor": "平安神宮大鳥居 高さ 24 m / 幅 18 m（国指定文化財等データベース 26-0129；平安神宫官方图录同值）",
+          "proportion_check": {
+            "mesh_width_over_height": 0.808,
+            "real_width_over_height": 0.75,
+            "width_error_pct": 7.7,
+            "mesh_depth_at_real_height_m": 3.57,
+            "real_depth_est_m": 2.0,
+            "depth_error_pct": 78
+          },
+          "verdict": "真实锚点存在，但网格比例与文化财登录尺寸矛盾（横向宽 7.7%、纵深约 +78%）。该网格不能用于加工出『真实模型』，仅可作外观参考"
+        }
+      }
     }
   ],
   "verdict": {

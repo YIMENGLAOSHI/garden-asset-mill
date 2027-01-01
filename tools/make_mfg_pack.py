@@ -217,7 +217,8 @@ def sheet(c, pp, asset, idx, total, stamp):
                        "须先给定基准长度方可换算下料")
     c.drawString(M + 10, H - M - 49,
                  "尺寸由源网格实测（basis=measured），按 GB/T 1804-m 给公差；未注圆角 R1。"
-                 + _basis_note)
+                 + _basis_note
+                 + (("　尺寸依据：" + SIZE_BASIS) if SIZE_BASIS else ""))
     g = pp.get("grade", "未判定")
     bad = ("示意" in g) or ("代理" in g)
     rp = g.startswith("复刻级")
@@ -397,17 +398,22 @@ def gbt(nominal):
 
 CODES = {}
 UNDECLARED_UNITS = False
+# 真实尺寸依据（谁声明的、按什么读法）。留空即拒绝出图，见 main 里的强制。
+SIZE_BASIS = ""
 UNIT_MARK = ""
 REPLICA_PROFILE = None
 
 
-def build(assets, outdir, per_asset=8, codes=None, undeclared=False):
+def build(assets, outdir, per_asset=8, codes=None, undeclared=False,
+          size_basis=""):
     """一个 PDF 图册（每零件一页）+ 每零件一个 DXF。"""
     os.makedirs(outdir, exist_ok=True)
     pdfp = os.path.join(outdir, "加工图册.pdf")
     c = canvas.Canvas(pdfp, pagesize=(1190.6, 841.9))
     global UNDECLARED_UNITS, UNIT_MARK
     UNDECLARED_UNITS = bool(undeclared)
+    global SIZE_BASIS
+    SIZE_BASIS = str(size_basis or "").strip()
     UNIT_MARK = "〔源单位〕" if undeclared else ""
     index, dxf_count, gi = [], 0, 0
     for path in assets:
@@ -511,7 +517,15 @@ if __name__ == "__main__":
                     help="chains/machine_profiles.json 里的工艺 id，如 CAM-5X-FOAM")
     ap.add_argument("--undeclared-units", action="store_true", dest="und",
                     help="源文件无单位声明：图上数值标注为源单位，不冒充 mm")
+    ap.add_argument("--size-basis", dest="sb", default="",
+                    help="真实尺寸依据（谁声明、按什么读法、锚点出处），会印在每张图纸上")
     a = ap.parse_args()
+    if not a.und and not str(a.sb).strip():
+        # 两册"真实模型"图册都是在没写尺寸依据的情况下印出千倍/百倍尺寸的。
+        # 要么声明依据，要么显式走未声明单位通道，不允许静默出图。
+        print("失败：必须给 --size-basis（真实尺寸依据及其出处），"
+              "或明确源无单位时加 --undeclared-units")
+        raise SystemExit(7)
     codes = json.load(open(a.codes, encoding="utf-8")) if a.codes else None
     if a.rp:
         pf = json.load(open(os.path.join(ROOT, "chains",
@@ -531,7 +545,7 @@ if __name__ == "__main__":
         print("失败：输入展开后没有任何可处理的模型文件")
         raise SystemExit(4)
     idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset, codes=codes,
-          undeclared=a.und)
+          undeclared=a.und, size_basis=a.sb)
     g = {}
     for it in idx:
         for q in it["parts"]:

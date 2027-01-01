@@ -15,6 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CH = os.path.join(ROOT, "chains", "chains.v0.1.json")
+AS = os.path.join(ROOT, "chains", "licensed_assets.json")
 
 STATUS = ("implemented", "declared_not_run", "deprecated")
 GATE_ORDER = ["G0", "G1", "G2", "G3", "G4", "G5"]
@@ -75,6 +76,48 @@ def check(doc):
     return errs, warns
 
 
+ASSET_STATUS = ("real_model_ok", "appearance_only", "rejected")
+
+
+def load_assets(path=AS):
+    return json.load(io.open(path, encoding="utf-8"))
+
+
+def check_assets(doc):
+    """授权资产的出处门禁。
+
+    来历：两册"真实模型"鸟居图册被证明不可信——一个源是单张照片经 AI 生成的
+    网格（横向比文化财登录尺寸宽 7.7%、纵深多约 78%），另一个源能确认是哪座建筑
+    但公开资料查不到尺寸、STL 又不带单位（cm 与 0.1m 两种读法差 100 倍）。
+    两个图册都在未声明单位的情况下直接印了尺寸。口头教训挡不住下一次，
+    所以这里把"必须说清单位从哪来、真实尺寸锚在哪、网格比例偏多少"变成红灯。
+    """
+    errs, warns = [], []
+    for it in doc.get("items", []):
+        name = it.get("title", "?")
+        pv = it.get("provenance")
+        if not isinstance(pv, dict):
+            errs.append("%s：缺 provenance（单位依据/尺寸锚点/比例校核必须显式记录）" % name)
+            continue
+        st = pv.get("status")
+        if st not in ASSET_STATUS:
+            errs.append("%s：provenance.status 非法 %r，只能是 %s"
+                        % (name, st, "/".join(ASSET_STATUS)))
+        if not str(pv.get("unit_basis", "")).strip():
+            errs.append("%s：缺 unit_basis（STL/GLB 不自带单位，必须写明读法依据）" % name)
+        if st == "real_model_ok":
+            if not str(pv.get("real_anchor", "")).strip():
+                errs.append("%s：标为 real_model_ok 却无 real_anchor，"
+                            "不得声称是真实模型" % name)
+            pc = pv.get("proportion_check")
+            if not isinstance(pc, dict) or not {"mesh", "real", "deviation"} <= set(pc):
+                errs.append("%s：real_model_ok 需要 proportion_check 的 "
+                            "mesh/real/deviation 三项比对" % name)
+        elif st == "appearance_only" and not str(pv.get("reason", "")).strip():
+            errs.append("%s：appearance_only 必须写明 reason，否则等于悄悄放行" % name)
+    return errs, warns
+
+
 INJECTIONS = [
     ("去掉图纸链的 G2", lambda d: [c for c in d["chains"] if c["id"] == "C1-usda-to-drawing"][0]
      .__setitem__("gates", ["G0", "G1", "G4", "G5"])),
@@ -90,25 +133,55 @@ INJECTIONS = [
 ]
 
 
+AS_INJECTIONS = [
+    ("删掉整段 provenance", lambda d: d["items"][0].pop("provenance")),
+    ("清空单位依据", lambda d: d["items"][0]["provenance"].__setitem__("unit_basis", "")),
+    ("伪造真实模型（无锚点）", lambda d: d["items"][0]["provenance"].update(
+        {"status": "real_model_ok", "real_anchor": ""})),
+    ("真实模型缺比例校核", lambda d: d["items"][1]["provenance"].update(
+        {"status": "real_model_ok", "real_anchor": "某文献 高 24 m",
+         "proportion_check": {"mesh": 0.808}})),
+    ("外观级不给理由", lambda d: d["items"][1]["provenance"].update(
+        {"status": "appearance_only", "reason": ""})),
+    ("非法 status", lambda d: d["items"][0]["provenance"].__setitem__(
+        "status", "looks_real_enough")),
+]
+
+
 def selftest():
     base = load()
     errs, warns = check(base)
-    print("真实注册表：错误 %d，提示 %d" % (len(errs), len(warns)))
+    adoc = load_assets()
+    aerrs, _aw = check_assets(adoc)
+    errs = errs + aerrs
+    print("真实注册表：错误 %d（含资产出处 %d），提示 %d"
+          % (len(errs), len(aerrs), len(warns)))
     for e in errs[:6]:
         print("   !", e)
     for w in warns[:4]:
         print("   ~", w)
     bad = 0
+    total = 0
+    import copy as _c
     for name, mut in INJECTIONS:
-        import copy as _c
         d = _c.deepcopy(base)
         mut(d)
         e2, _w = check(d)
         hit = bool(e2)
         bad += 0 if hit else 1
+        total += 1
         print("  [%s] %-16s -> %s" % ("拦下" if hit else "漏过!", name,
                                       (e2 or ["-"])[0][:74]))
-    print("\n反向注入拦截：%d/%d" % (len(INJECTIONS) - bad, len(INJECTIONS)))
+    for name, mut in AS_INJECTIONS:
+        d = _c.deepcopy(adoc)
+        mut(d)
+        e2, _w = check_assets(d)
+        hit = bool(e2)
+        bad += 0 if hit else 1
+        total += 1
+        print("  [%s] %-16s -> %s" % ("拦下" if hit else "漏过!", name,
+                                      (e2 or ["-"])[0][:74]))
+    print("\n反向注入拦截：%d/%d" % (total - bad, total))
     return 1 if (bad or errs) else 0
 
 

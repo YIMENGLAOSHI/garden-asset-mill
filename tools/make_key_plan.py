@@ -479,7 +479,8 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--project", required=True)
     ap.add_argument("--name", required=True)
-    ap.add_argument("--scale", default="1:100")
+    ap.add_argument("--scale", required=True,
+                    help="出图比例，如 1:50。不设默认值：静默默认 1:100 曾让整册图按错比例出图")
     ap.add_argument("--basis", required=True)
     ap.add_argument("--namemap", default="")
     a = ap.parse_args()
