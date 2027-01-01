@@ -116,7 +116,7 @@ def build_drawing_bundle(mesh, geometry_id, unit):
  manifest={"schema":"GAI-DrawingBundle-0.1","geometry_id":geometry_id,"unit":unit,
            "ruleset":RULESET,"source_mesh_sha256":_hash(mesh),
            "views":{k:{"edge_count":len(v["edges"]),"bounds":v["bounds"]} for k,v in views.items()},
-           "sections":sections,"files":{k:_hash(v) for k,v in files.items()},
+           "sections":sections,"files":{k:_file_hash(v) for k,v in files.items()},
            "drawing_status":"GEOMETRY_DERIVED_NOT_CONSTRUCTION_APPROVED",
            "limitations":["No scale-to-paper or sheet layout is asserted.",
                           "No dimensions are promoted to manufacturing dimensions.",
