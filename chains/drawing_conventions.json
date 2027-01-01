@@ -1,5 +1,5 @@
 {
-  "version": "v0.1",
+  "version": "v0.2",
   "adopted": "2026-12-31",
   "why": "逐件图册动辄 158～220 页，只给图纸没有索引，谁都看不出哪张对应哪里。本规矩把『图号』定为全链唯一主键：索引图、零件图、DXF、明细表四处必须一致，任一页缺图号即视为不合格交付。",
   "numbering": {
@@ -13,7 +13,7 @@
       "SHR": "小型神社 9 件套",
       "CNS": "Wikimedia Commons 扫描件"
     },
-    "rule": "层码与类别一律取自源文件命名，不得由出图方另编；源命名无层码时记为 XX 并在图签注明推断依据。"
+    "rule": "层码与类别码优先取自源文件命名。源命名无语义（如 Blender 默认 Cube.001/Icosphere.065）时，允许按几何形态推断并使用前缀 F: 的形态码；源无层码时按标高聚类成 Z 带。两种推断都必须在 keyplan.json 与图签注明 basis=inferred，不得与作者声明混同。"
   },
   "level_codes": [
     "00",
@@ -29,7 +29,15 @@
     "F3",
     "F4",
     "F5",
-    "XX"
+    "XX",
+    "Z1",
+    "Z2",
+    "Z3",
+    "Z4",
+    "Z5",
+    "Z6",
+    "Z7",
+    "Z8"
   ],
   "level_meaning": {
     "00": "石垣与基座",
@@ -87,6 +95,101 @@
       "token": "*",
       "cn": "其他",
       "jp": "その他"
+    },
+    "BLK": {
+      "token": "~form:BLK",
+      "cn": "块体",
+      "jp": "块体"
+    },
+    "PLT": {
+      "token": "~form:PLT",
+      "cn": "板状",
+      "jp": "板状"
+    },
+    "ROD": {
+      "token": "~form:ROD",
+      "cn": "杆状",
+      "jp": "杆状"
+    },
+    "CYL": {
+      "token": "~form:CYL",
+      "cn": "圆柱",
+      "jp": "圆柱"
+    },
+    "CUR": {
+      "token": "~form:CUR",
+      "cn": "曲面件",
+      "jp": "曲面件"
+    },
+    "DEC": {
+      "token": "~form:DEC",
+      "cn": "装饰小件",
+      "jp": "装饰小件"
+    },
+    "TM": {
+      "token": "",
+      "cn": "木构",
+      "jp": "木构"
+    },
+    "BA": {
+      "token": "",
+      "cn": "基座",
+      "jp": "基座"
+    },
+    "FL": {
+      "token": "",
+      "cn": "相轮",
+      "jp": "相轮"
+    },
+    "MK": {
+      "token": "",
+      "cn": "裳階",
+      "jp": "裳階"
+    },
+    "TL": {
+      "token": "",
+      "cn": "瓦",
+      "jp": "瓦"
+    },
+    "RG": {
+      "token": "",
+      "cn": "栋",
+      "jp": "栋"
+    },
+    "WD": {
+      "token": "",
+      "cn": "木构件",
+      "jp": "木构件"
+    },
+    "BK": {
+      "token": "",
+      "cn": "斗拱",
+      "jp": "斗拱"
+    },
+    "BS": {
+      "token": "",
+      "cn": "台基与梯",
+      "jp": "台基与梯"
+    },
+    "RF": {
+      "token": "",
+      "cn": "屋顶",
+      "jp": "屋顶"
+    },
+    "DR": {
+      "token": "",
+      "cn": "门窗",
+      "jp": "门窗"
+    },
+    "PL": {
+      "token": "",
+      "cn": "抹灰壁",
+      "jp": "抹灰壁"
+    },
+    "DE": {
+      "token": "",
+      "cn": "装饰件",
+      "jp": "装饰件"
     }
   },
   "sheet_set": [
@@ -123,5 +226,164 @@
     "title_block": "每图右下角图签：项目/图号/图名/比例/图幅/页次/日期/依据",
     "grade": "零件图必须印图纸代级，代理级与示意级加红色『不可直接下料』",
     "crossref": "索引图气泡 ↔ 零件图页码 ↔ DXF 文件名 三处图号一致"
+  },
+  "level_sets": {
+    "EDC": {
+      "basis": "源命名自带层码",
+      "codes": [
+        "00",
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "B1",
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5"
+      ]
+    },
+    "INFERRED_Z": {
+      "basis": "源命名无层码，按构件标高中心聚类成带（推断，非作者声明）",
+      "codes": [
+        "Z1",
+        "Z2",
+        "Z3",
+        "Z4",
+        "Z5",
+        "Z6",
+        "Z7",
+        "Z8"
+      ]
+    }
+  },
+  "form_codes": {
+    "BLK": "块体",
+    "PLT": "板状",
+    "ROD": "杆状",
+    "CYL": "圆柱",
+    "CUR": "曲面件",
+    "DEC": "装饰小件"
+  },
+  "project_codes": {
+    "EDC": "江戸城 寛永度大天守",
+    "PGD": "古都の五重塔",
+    "OTR": "厳島神社 大鳥居",
+    "LTR": "苔むす雪見灯籠",
+    "SHR": "小型神社 9 件套",
+    "CNS": "Wikimedia Commons 扫描鸟居"
+  },
+  "project_category_tokens": {
+    "PGD": {
+      "FL": [
+        "finial",
+        "suien",
+        "houju"
+      ],
+      "MK": [
+        "mokoshi"
+      ],
+      "TL": [
+        "tile",
+        "kawara"
+      ],
+      "RG": [
+        "ridge",
+        "shimé",
+        "shime"
+      ],
+      "WD": [
+        "wood",
+        "timber",
+        "pillar",
+        "column",
+        "beam"
+      ],
+      "BK": [
+        "tokyou",
+        "bracket",
+        "斗拱",
+        "supports"
+      ],
+      "BS": [
+        "base",
+        "suki",
+        "platform",
+        "kaidan",
+        "stair"
+      ],
+      "RF": [
+        "roof",
+        "yumeka"
+      ],
+      "DR": [
+        "door",
+        "panel"
+      ],
+      "PL": [
+        "plaster",
+        "wall"
+      ]
+    },
+    "SHR": {
+      "RF": [
+        "curved roof",
+        "roof"
+      ],
+      "WL": [
+        "wall",
+        "lattice"
+      ],
+      "TM": [
+        "timber",
+        "post",
+        "pillar"
+      ],
+      "BA": [
+        "base",
+        "floor"
+      ],
+      "FN": [
+        "bell",
+        "rope",
+        "ema",
+        "box",
+        "basin",
+        "lantern",
+        "torii",
+        "fence",
+        "paving"
+      ],
+      "DE": [
+        "ornament",
+        "finial"
+      ]
+    },
+    "EDC": {
+      "IS": [
+        "Ishigaki"
+      ],
+      "WL": [
+        "Walls and lattice"
+      ],
+      "CR": [
+        "Copper roofs and gables"
+      ],
+      "TB": [
+        "Timber"
+      ],
+      "FS": [
+        "Floor and stairs"
+      ],
+      "FN": [
+        "Furnishings"
+      ],
+      "RO": [
+        "Ridge ornaments"
+      ]
+    }
   }
 }

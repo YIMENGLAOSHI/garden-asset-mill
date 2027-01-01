@@ -13,6 +13,8 @@ import re
 import sys
 import unittest
 
+import numpy as np
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
@@ -35,14 +37,25 @@ class TestConventions(unittest.TestCase):
             self.assertIn(k, CONV["mandatory_marks"])
 
     def test_category_tokens_unique(self):
-        toks = [v["token"].lower() for v in CONV["category_codes"].values()
-                if v["token"] != "*"]
-        self.assertEqual(len(toks), len(set(toks)))
+        # 只有『声明了源词元』的类别才参与唯一性比对；空串表示无源词元
+        # （形态码/补充码），"~form:*" 是伪词元，二者都不该被当成源命名。
+        toks = [(k, cv["token"]) for k, cv in CONV["category_codes"].items()
+                if cv.get("token") and cv["token"] != "*"
+                and not cv["token"].startswith("~form:")]
+        seen = {}
+        for k, tk in toks:
+            t = tk.lower()
+            self.assertNotIn(t, seen,
+                            "类别 %s 与 %s 声明了同一源词元 %r" % (k, seen.get(t), t))
+            seen[t] = k
 
 
 class TestNumbering(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import make_key_plan as mk
+        cls.mk = mk
         parts = os.path.join(ROOT, "build", "edo_ga2")
         if not os.path.isdir(parts):
             raise unittest.SkipTest("构件目录属本地产物（build/ 不入库），干净克隆下跳过；"
@@ -92,6 +105,29 @@ class TestNumberingSynthetic(unittest.TestCase):
 
     def test_rejects_invented_codes(self):
         self.assertFalse(GRAMMAR.match("TST-ZZQQ-01"), "未注册的层/类别码必须被拒")
+
+    def test_inferred_codes_are_grammar_legal_and_flagged(self):
+        """源命名无语义/无层码时：允许推断，但必须留下 basis 记账。"""
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import make_key_plan as mk
+        items = [{"file": "Cube.040.stl", "node": "Cube.040", "lvl": "XX",
+                  "lvl_basis": "", "cat0": "OT",
+                  "dims": np.array([40.0, 12.0, 12.0]),
+                  "c": np.array([0.0, 0.0, 0.0])},
+                 {"file": "Icosphere.065.stl", "node": "Icosphere.065", "lvl": "XX",
+                  "lvl_basis": "", "cat0": "OT",
+                  "dims": np.array([18.0, 18.0, 4.0]),
+                  "c": np.array([0.0, 0.0, 60.0])}]
+        out = mk.assign_numbers(items, "OTR")
+        for it in out:
+            self.assertTrue(GRAMMAR.match(it["code"]),
+                            "推断图号不合法：%s" % it["code"])
+            self.assertIn(it["lvl"], CONV["level_sets"]["INFERRED_Z"]["codes"])
+            self.assertEqual(it["lvl_basis"], "inferred_z")
+            self.assertEqual(it["cat_basis"], "inferred_form")
+            self.assertIn(it["cat"], CONV["form_codes"])
+        self.assertNotEqual(out[0]["cat"], out[1]["cat"],
+                            "杆状与板状应给出不同形态码")
 
 
 if __name__ == "__main__":
