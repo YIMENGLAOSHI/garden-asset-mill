@@ -27,6 +27,16 @@ import numpy as np
 OVERHANG_DEG = 135.0
 
 
+def ray_available():
+    """射线求交依赖 rtree 建空间索引；缺了就只能报'测不出'，不得假装通过。"""
+    try:
+        import rtree  # noqa: F401
+        from trimesh.ray.ray_triangle import RayMeshIntersector  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
 def _ray_intersector(mesh):
     try:
         from trimesh.ray.ray_triangle import RayMeshIntersector

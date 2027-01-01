@@ -526,6 +526,48 @@
         "tests/test_architecture_ir_v02.py",
         "tests/test_architecture_sheets.py"
       ]
+    },
+    {
+      "id": "C13-solid-replica",
+      "title": "实体复刻件：曲面构件按声明工艺档案判可成型（增材/五轴减材）",
+      "input_formats": [
+        "stl",
+        "glb",
+        "gltf",
+        "obj",
+        "ply"
+      ],
+      "stages": [
+        "S1",
+        "S2",
+        "S4"
+      ],
+      "gates": [
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/fabricate.py",
+        "chains/machine_profiles.json",
+        "tools/make_mfg_pack.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12"
+      ],
+      "license_precondition": "沿用来源资产许可：禁止再分发者仅本机出图；复刻级图纸不构成对原模型权利的转让。",
+      "provenance": {
+        "derived_from": "真实日本建筑资产（灯笼/鸟居/塔）曲面件全部判代理级",
+        "why": "棱柱与回转体规则族覆盖不了曲面；但工程上这类件本就按 STL 整体成型，需要一族用可反证物理量表达的判据",
+        "validated_on": "tests/test_fabricate.py 四例反证"
+      },
+      "status": "implemented",
+      "evidence": "最小壁厚用向内射线实测：0.8mm 薄板测得 0.800 且判不过、25mm 实心块测得 25.0 判过、超行程件被 travel_ok 拦下、空网格永不判过。真实件结果：CAM-5X-FOAM 下 20 件由代理级转复刻级；换 AM-SLA 后江户城 7→57、五重塔 5→43、大鸟居 6→15、灯笼 6→10。",
+      "tests": [
+        "tests/test_fabricate.py"
+      ]
     }
   ]
 }

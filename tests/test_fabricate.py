@@ -20,9 +20,12 @@ def _deps():
         import numpy  # noqa: F401
         import trimesh  # noqa: F401
         from mill import fabricate  # noqa: F401
-        return True
     except Exception:
         return False
+    # 射线壁厚度量需要 rtree 建索引；CI runner 若不装 rtree，
+    # 这里必须显式 skip（ci_check_noskip 会把它算作依赖缺失并报错），
+    # 所以 workflow 的 drawings job 里已把 rtree 列入安装清单。
+    return fabricate.ray_available()
 
 
 @unittest.skipUnless(_deps(), "绘图/几何依赖未安装（主路径零依赖）")
