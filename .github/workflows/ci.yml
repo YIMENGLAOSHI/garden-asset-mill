@@ -46,7 +46,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: 安装绘图与实体化工具链
-        run: python -m pip install --quiet numpy Pillow trimesh pymeshfix jsonschema PyMuPDF
+        run: >-
+          python -m pip install --quiet
+          numpy Pillow trimesh pymeshfix jsonschema PyMuPDF reportlab
       - name: 绘图依赖在场时全部测试必须真跑（禁止 skip）
         run: python tools/ci_check_noskip.py
       - name: 出图规矩注册表自检
