@@ -57,6 +57,24 @@
         "excluded_scene_objects": 124,
         "lantern_grade_after": "代理级 10 / 无法重建校核 1（仍无加工级）"
       }
+    },
+    {
+      "date": "2026-12-31",
+      "change": "零件图三处修正：视图缩放、孔表噪声、单位声明",
+      "triggers": [
+        "用户指出 Shinto 鸟居零件图『没画好』：视图缩成左上角一小坨、尺寸数字叠字",
+        "根因1：sheet() 写死 scale 上限 6.0 且视图间距固定 46pt；归一化模型（整体 2 个单位）时间距吃掉可用宽度",
+        "根因2：load_welded 默认 meters_per_unit=1.0，把归一化的 1.001 静默印成 1001 mm —— 等于替作者编单位",
+        "根因3：holes.detect 在曲面扫描件上误报 6 个孔（直径仅零件 0.3–0.5%、位置重复、深度大于直径十几倍）"
+      ],
+      "fixes": {
+        "scale": "去掉 6.0 上限，间距按可用区比例（34–52pt），单视图不超过可用区 62%",
+        "units": "新增 --undeclared-units：数值按源单位出并加〔源单位〕标记，unit_mult 可配",
+        "holes": "直径 < 1% 零件尺寸丢弃 + 同位置去重；Shinto 孔表由 6 归 0",
+        "labels": "视图名加白底；竖向尺寸线外移 12pt；横向尺寸线置于间隙中部"
+      },
+      "rejected_suggestion": "有意见认为红色『代级/不可直接加工』提示不应出现在交付图纸上。未采纳：该红字是 drawing_conventions 的强制标注，删掉即回到把 illustrative_only 藏进 report 的做法。",
+      "reverified": "重出 15 册；成品页目视确认：数字不压线、单位标记与说明一致、孔表归零、三视图对齐无越界；unittest/mutation/validate_chains/ci_smoke 全 rc=0"
     }
   ]
 }

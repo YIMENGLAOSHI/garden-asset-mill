@@ -35,19 +35,36 @@ def _mm(v, nd=1):
     return ("%." + str(nd) + "f") % v
 
 
-def part_from_submesh(name, mesh, idx, material="待指定"):
+def part_from_submesh(name, mesh, idx, material="待指定", unit_mult=1000.0):
     """从一个子网格量出单件参数（含孔）。"""
     rep = geom.repair(mesh)
     a = rep["audit_after"]
     bb = a["bbox_m"]
-    dims = [(bb[3] - bb[0]) * 1000.0, (bb[4] - bb[1]) * 1000.0, (bb[5] - bb[2]) * 1000.0]
+    dims = [(bb[3] - bb[0]) * unit_mult, (bb[4] - bb[1]) * unit_mult,
+            (bb[5] - bb[2]) * unit_mult]
     order = sorted(range(3), key=lambda i: -dims[i])
     L, W, H = dims[order[0]], dims[order[1]], dims[order[2]]
     hs = holes.detect(rep["mesh"], bb) if a["watertight"] else []
+    if hs:
+        # 实测 Shinto 鸟居扫描件"检出 6 孔"全是噪声：直径只有零件的 0.3–0.5%、
+        # 位置挤在 0.02 范围内、深度比直径大十几倍。孔表印这种数据会直接
+        # 误导加工，所以按相对尺寸下限过滤并对同位置重复去重。
+        base = max(bb[3] - bb[0], bb[4] - bb[1])
+        keep = []
+        for h in sorted(hs, key=lambda x: -x["radius_m"]):
+            dia = h["radius_m"] * 2.0
+            if base > 0 and dia < 0.01 * base:
+                continue
+            if any(abs(h["center"][0] - k["center"][0]) < k["radius_m"] * 2.0
+                   and abs(h["center"][1] - k["center"][1]) < k["radius_m"] * 2.0
+                   for k in keep):
+                continue
+            keep.append(h)
+        hs = keep
     kinds = []
     for h in hs:
-        kinds.append({"n": 1, "dia": h["radius_m"] * 2000.0,
-                      "depth": h["depth_m"] * 1000.0, "through": h["through"],
+        kinds.append({"n": 1, "dia": h["radius_m"] * 2.0 * unit_mult,
+                      "depth": h["depth_m"] * unit_mult, "through": h["through"],
                       "cv": h["circle_cv"], "axis": h["axis"],
                       "pos": [h["center"][0] * 1000.0, h["center"][1] * 1000.0]})
     shape = ("板类" if H < L * 0.18 else ("轴类" if W < L * 0.25 and H < L * 0.25 else "块类"))
@@ -129,6 +146,18 @@ def view(c, ox, oy, w_mm, h_mm, scale, title, tol_w=None, tol_h=None, holes_c=No
     return w, h
 
 
+
+def vlabel(c, x, y, txt):
+    """视图名标签：先铺白底再写字，避免与尺寸线/中心线叠在一起看不清。"""
+    w = c.stringWidth(txt, FONT, 8)
+    c.saveState()
+    c.setFillColor(colors.white)
+    c.rect(x - 1.5, y - 1.5, w + 3, 11.5, stroke=0, fill=1)
+    c.setFillColor(colors.black)
+    c.drawString(x, y, txt)
+    c.restoreState()
+
+
 def sheet(c, pp, asset, idx, total, stamp):
     """一页 A3 横向零件图。
 
@@ -154,8 +183,20 @@ def sheet(c, pp, asset, idx, total, stamp):
                  "来源资产：%s    子网格 %d/%d    输入指纹 %s"
                  % (asset[:66], idx, total, stamp))
     c.setFont(FONT, 7.4)
+    _basis_note = ""
+    if UNDECLARED_UNITS:
+        # 源文件没声明单位时，绝不能默认 1 单位 = 1 mm 把数字印出去——
+        # 那等于替作者编基准（实测归一化模型 1.001 被印成 1001 mm）。
+        _basis_note = ("　※ 源文件未声明单位：下表数值为**源单位**，"
+                       "须先给定基准长度方可换算下料")
+    elif max(pp["L"], pp["W"], pp["H"]) < 5.0:
+        # 整体不到 5 个单位 → 源文件几乎肯定不是毫米（归一化/无单位声明）。
+        # 此时图上数字只能按"源单位"标注，不得冒充 mm 下料尺寸。
+        _basis_note = ("　※ 源文件未声明单位，数值为**源单位**实测，"
+                       "须先给定基准长度方可换算下料")
     c.drawString(M + 10, H - M - 49,
-                 "尺寸由源网格实测（basis=measured），按 GB/T 1804-m 给公差；未注圆角 R1。")
+                 "尺寸由源网格实测（basis=measured），按 GB/T 1804-m 给公差；未注圆角 R1。"
+                 + _basis_note)
     g = pp.get("grade", "未判定")
     bad = ("示意" in g) or ("代理" in g)
     c.setFillColor(colors.HexColor("#b3261e" if bad else "#1b5e20"))
@@ -172,10 +213,14 @@ def sheet(c, pp, asset, idx, total, stamp):
     vx0, vy1 = M + 56, H - M - 76        # 视图区左上
     vw_max, vh_max = rx - 40 - vx0, (vy1 - (M + 20))
     L, Ww, Hh = pp["L"], pp["W"], pp["H"]
-    GAP = 46.0
-    need_w = L + GAP + Ww
-    need_h = Hh + GAP + Ww
-    scale = min(vw_max / max(need_w, 1e-6), vh_max / max(need_h, 1e-6), 6.0)
+    # 缩放反算：旧版写死 scale 上限 6.0 且间距固定 46pt。归一化模型（整体才
+    # 2 个单位）时，46pt 间距直接吃掉可用宽度，视图被压成左上角一小坨、
+    # 尺寸数字叠在一起。改为：间距按可用区比例给，上限只按单视图面积约束。
+    GAP = max(34.0, min(52.0, 0.11 * min(vw_max, vh_max)))
+    scale = min((vw_max - GAP) / max(L + Ww, 1e-6),
+                (vh_max - GAP) / max(Hh + Ww, 1e-6),
+                vw_max * 0.62 / max(L, 1e-6),
+                vh_max * 0.62 / max(Hh, 1e-6))
 
     fw, fh = L * scale, Hh * scale       # 主视 X-Z
     tw, th = L * scale, Ww * scale       # 俯视 X-Y
@@ -190,17 +235,21 @@ def sheet(c, pp, asset, idx, total, stamp):
     # 主视 X-Z
     rect(c, fx, fy, fw, fh)
     c.setFont(FONT, 8)
-    c.drawString(fx, fy + fh + 5, "主视  X-Z")
-    dim_v(c, fx + fw, fy, fy + fh, "%s±%s" % (_mm(Hh), _mm(gbt(Hh))), side=1)
+    vlabel(c, fx, fy + fh + 7, "主视  X-Z")
+    dim_v(c, fx + fw + 12, fy, fy + fh,
+            "%s±%s%s" % (_mm(Hh), _mm(gbt(Hh)), UNIT_MARK), side=1)
     # 左视 Y-Z
     rect(c, lx, fy, lw, lh)
-    c.drawString(lx, fy + lh + 5, "左视  Y-Z")
-    dim_h(c, lx, lx + lw, fy - 16, "%s±%s" % (_mm(Ww), _mm(gbt(Ww))))
+    vlabel(c, lx, fy + lh + 7, "左视  Y-Z")
+    dim_h(c, lx, lx + lw, fy - GAP * 0.52,
+            "%s±%s%s" % (_mm(Ww), _mm(gbt(Ww)), UNIT_MARK))
     # 俯视 X-Y（宽与主视对齐）
     rect(c, fx, ty, tw, th)
-    c.drawString(fx, ty + th + 5, "俯视  X-Y")
-    dim_h(c, fx, fx + tw, ty - 16, "%s±%s" % (_mm(L), _mm(gbt(L))))
-    dim_v(c, fx + tw, ty, ty + th, "%s±%s" % (_mm(Ww), _mm(gbt(Ww))), side=1)
+    vlabel(c, fx, ty + th + 7, "俯视  X-Y")
+    dim_h(c, fx, fx + tw, max(M + 26, ty - GAP * 0.52),
+            "%s±%s%s" % (_mm(L), _mm(gbt(L)), UNIT_MARK))
+    dim_v(c, fx + tw + 12, ty, ty + th,
+            "%s±%s%s" % (_mm(Ww), _mm(gbt(Ww)), UNIT_MARK), side=1)
     for h in hs[:12]:
         cx = fx + (h["px"] - (L - max(h["dia"], 0)) / 2.0) * scale if L else fx + tw / 2
         cy = ty + h["py"] * scale
@@ -296,13 +345,18 @@ def gbt(nominal):
 
 
 CODES = {}
+UNDECLARED_UNITS = False
+UNIT_MARK = ""
 
 
-def build(assets, outdir, per_asset=8, codes=None):
+def build(assets, outdir, per_asset=8, codes=None, undeclared=False):
     """一个 PDF 图册（每零件一页）+ 每零件一个 DXF。"""
     os.makedirs(outdir, exist_ok=True)
     pdfp = os.path.join(outdir, "加工图册.pdf")
     c = canvas.Canvas(pdfp, pagesize=(1190.6, 841.9))
+    global UNDECLARED_UNITS, UNIT_MARK
+    UNDECLARED_UNITS = bool(undeclared)
+    UNIT_MARK = "〔源单位〕" if undeclared else ""
     index, dxf_count, gi = [], 0, 0
     for path in assets:
         name = os.path.basename(path)
@@ -328,7 +382,8 @@ def build(assets, outdir, per_asset=8, codes=None):
             # 一册 21 页里 21 个 MP-01，图纸等于没编号。
             gi += 1
             p = part_from_submesh(m["name"], {"points": m["points"],
-                                              "triangles": m["triangles"]}, gi, "待指定")
+                                              "triangles": m["triangles"]}, gi, "待指定",
+                                  unit_mult=1.0 if UNDECLARED_UNITS else 1000.0)
             p["src_sha256"] = stamp
             if codes:
                 p["code"] = codes.get(os.path.basename(path), "")
@@ -400,6 +455,8 @@ if __name__ == "__main__":
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--per-asset", type=int, default=8)
     ap.add_argument("--codes", default="", help="codes.json：文件名→图号，印上图签")
+    ap.add_argument("--undeclared-units", action="store_true", dest="und",
+                    help="源文件无单位声明：图上数值标注为源单位，不冒充 mm")
     a = ap.parse_args()
     codes = json.load(open(a.codes, encoding="utf-8")) if a.codes else None
     fs = expand(a.assets)
@@ -409,7 +466,8 @@ if __name__ == "__main__":
         # 空交付物不是交付，必须失败退出。
         print("失败：输入展开后没有任何可处理的模型文件")
         raise SystemExit(4)
-    idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset, codes=codes)
+    idx, pdfp, nd = build(fs, a.outdir, per_asset=a.per_asset, codes=codes,
+          undeclared=a.und)
     g = {}
     for it in idx:
         for q in it["parts"]:
