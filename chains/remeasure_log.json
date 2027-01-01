@@ -75,6 +75,25 @@
       },
       "rejected_suggestion": "有意见认为红色『代级/不可直接加工』提示不应出现在交付图纸上。未采纳：该红字是 drawing_conventions 的强制标注，删掉即回到把 illustrative_only 藏进 report 的做法。",
       "reverified": "重出 15 册；成品页目视确认：数字不压线、单位标记与说明一致、孔表归零、三视图对齐无越界；unittest/mutation/validate_chains/ci_smoke 全 rc=0"
+    },
+    {
+      "date": "2026-12-31",
+      "severity": "高",
+      "change": "撤回：已交付图册的标注尺寸放大 1000 倍",
+      "root_cause": "mill/formats.load_welded 对所有格式一律返回 meters_per_unit=1.0；而 solidify_parts 导出的是毫米 STL。part_from_submesh 再 ×1000 换算成 mm，于是毫米被当成米处理。",
+      "evidence": "江户城 p1 印着 27921.5，真值 27.9 mm；灯笼 p1 印 228630.7，真值 228.6 mm；五重塔 p1 印 114600.0，真值 114.6 mm",
+      "fix": "load_welded 按扩展名给单位（stl/obj/ply=0.001，glb/gltf=1.0），并支持 unit_override；未声明单位的包显式传 1.0 并加〔源单位〕标记",
+      "affected_deliverables": [
+        "EdoCastle_1to100",
+        "Pagoda_1to100",
+        "Otorii_1to100",
+        "Lantern_1to5",
+        "Shrine_×9",
+        "EdoCastle_100_atlas",
+        "全部 PACK_*.docx"
+      ],
+      "status": "15 册已按修正后单位重出；复刻级判定同时接入（CAM 20 件 / AM 125 件）",
+      "lesson": "单位必须在加载边界显式声明，不能靠调用方默契；且交付前必须把成品数值与独立实测（trimesh bounds）对账一次"
     }
   ]
 }
