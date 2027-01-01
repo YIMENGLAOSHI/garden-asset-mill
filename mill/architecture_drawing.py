@@ -16,7 +16,10 @@ VIEWS={
 }
 def _hash(x):
  return hashlib.sha256(json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
-def _file_hash(content):\n return hashlib.sha256(content.encode("utf-8")).hexdigest()\n\ndef _cross(a,b):
+def _file_hash(content):
+ return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+def _cross(a,b):
  return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
 def _sub(a,b):return tuple(a[i]-b[i] for i in range(3))
 def _dot(a,b):return sum(a[i]*b[i] for i in range(3))
