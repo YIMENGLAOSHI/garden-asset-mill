@@ -234,7 +234,7 @@ def normalize_units(mesh: dict, src_units: str) -> dict:
             "triangles": mesh["triangles"]}
 
 
-def load_welded(path):
+def load_welded(path, unit_override=None):
     """用 trimesh 后端加载并**共享顶点索引**，返回与 load() 同构的 dict。
 
     为什么必须有：STL 格式本身不存顶点索引，每个三角形自带三份坐标副本。
@@ -256,8 +256,15 @@ def load_welded(path):
     if hasattr(g, "to_geometry"):        # Scene
         g = g.to_geometry()
     g.merge_vertices()
+    ext = os.path.splitext(str(path))[1].lower()
+    # 单位约定必须显式：STL/OBJ/PLY 事实标准是毫米（我自己的导出器也写 mm），
+    # glTF/GLB 规范是米。之前一律给 1.0，导致 mm 网格再 ×1000 → 已交付图册
+    # 尺寸放大 1000 倍（实测江户城 27.9 mm 被印成 27921.5 mm）。
+    mpu = {".glb": 1.0, ".gltf": 1.0}.get(ext, 0.001)
+    if unit_override is not None:
+        mpu = float(unit_override)
     v = [[float(x), float(y), float(z)] for x, y, z in g.vertices]
     return {"points": v, "triangles": [tuple(int(i) for i in f) for f in g.faces],
-            "meters_per_unit": 1.0, "up_axis_src": "Z",
+            "meters_per_unit": mpu, "up_axis_src": "Z",
             "watertight_src": bool(g.is_watertight),
             "name": os.path.basename(str(path))}

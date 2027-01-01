@@ -86,8 +86,26 @@ def part_from_submesh(name, mesh, idx, material="待指定", unit_mult=1000.0):
         grade = "复核级·尺寸需人工确认"
     else:
         grade = "代理级·仅供示形"
+    # 棱柱/回转体拟合不了 ≠ 做不出来。真实建筑构件本来就是曲面件，工程上走
+    # 整体成型（增材打印 / 五轴减材代木蜡模）。这里按声明的机床工艺档案实测
+    # 可制造性，通过则改判为复刻级，并把可反证的物理量印上图。
+    replica = None
+    if grade.startswith("代理级") and REPLICA_PROFILE is not None:
+        if UNDECLARED_UNITS:
+            # 没有基准长度就没有"1.2mm 壁厚"这回事：归一化/无单位模型上
+            # 做复刻判定等于用假数字盖章，直接跳过并在图上说明。
+            pp_note = "单位未声明，跳过复刻判定"
+        else:
+            try:
+                from mill import fabricate
+                replica = fabricate.assess(rep["mesh"], REPLICA_PROFILE,
+                                           [L, W, H], mesh_scale=1000.0)
+            except Exception:
+                replica = None
+            if replica and replica["pass"]:
+                grade = "复刻级·%s 可成型" % REPLICA_PROFILE["id"]
     return {"no": "MP-%02d" % idx, "name": name, "shape": shape,
-            "residual": resid, "grade": grade,
+            "residual": resid, "grade": grade, "replica": replica,
             "L": L, "W": W, "H": H, "material": material,
             "watertight": a["watertight"], "holes": kinds,
             "verts": a["vertices"], "tris": a["triangles"],
@@ -277,6 +295,29 @@ def sheet(c, pp, asset, idx, total, stamp):
     c.line(fx + fw, ty, fx + fw, fy + fh)
     c.line(fx + fw, fy + fh, lx + lw, fy + fh)
 
+    # ---- 右区：复刻工艺参数（仅当走了整体成型判定） ----
+    rp = pp.get("replica")
+    ry = H - M - 76
+    if rp and rp.get("pass"):
+        c.setFont(FONT, 9)
+        c.drawString(rx + 6, ry, "实体复刻工艺参数（按 STL 整体成型）")
+        c.setFont(FONT, 8)
+        rows = [("机床工艺", REPLICA_PROFILE["name"]),
+                ("毛坯 mm", " × ".join("%g" % v for v in rp["stock_mm"])),
+                ("最小壁厚 mm", "%s" % rp["min_wall_mm"]),
+                ("最小特征 mm", "%s" % rp["min_feature_mm"]),
+                ("悬垂面积比", "%s" % rp["overhang_frac"]),
+                ("夹持厚度 mm", "%.2f" % rp["stock_mm"][2]),
+                ("公差体系", REPLICA_PROFILE["tolerance_regime"])]
+        for k, v in rows:
+            ry -= 15
+            c.drawString(rx + 6, ry, "%-12s %s" % (k, str(v)[:44]))
+        ry -= 17
+        c.setFillColor(colors.HexColor("#1b5e20"))
+        c.drawString(rx + 6, ry, "判定：可整体成型（增材/五轴），非下料公差件")
+        c.setFillColor(colors.black)
+        ry -= 12
+
     # ---- 右区：技术要求 ----
     ty2 = H - M - 76
     c.setFont(FONT, 9)
@@ -347,6 +388,7 @@ def gbt(nominal):
 CODES = {}
 UNDECLARED_UNITS = False
 UNIT_MARK = ""
+REPLICA_PROFILE = None
 
 
 def build(assets, outdir, per_asset=8, codes=None, undeclared=False):
@@ -366,7 +408,7 @@ def build(assets, outdir, per_asset=8, codes=None, undeclared=False):
         if path.lower().endswith((".usda", ".usd")):
             sc = geom.parse_usda_scene(path)
         else:
-            src = formats.load_welded(path)
+            src = formats.load_welded(path, unit_override=1.0 if undeclared else None)
             if not src.get("triangles"):
                 continue
             mpu = src.get("meters_per_unit") or 1.0
@@ -455,10 +497,22 @@ if __name__ == "__main__":
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--per-asset", type=int, default=8)
     ap.add_argument("--codes", default="", help="codes.json：文件名→图号，印上图签")
+    ap.add_argument("--replica-profile", default="", dest="rp",
+                    help="chains/machine_profiles.json 里的工艺 id，如 CAM-5X-FOAM")
     ap.add_argument("--undeclared-units", action="store_true", dest="und",
                     help="源文件无单位声明：图上数值标注为源单位，不冒充 mm")
     a = ap.parse_args()
     codes = json.load(open(a.codes, encoding="utf-8")) if a.codes else None
+    if a.rp:
+        pf = json.load(open(os.path.join(ROOT, "chains",
+                                         "machine_profiles.json"), encoding="utf-8"))
+        hit = [x for x in pf["profiles"] if x["id"] == a.rp]
+        if not hit:
+            print("失败：工艺档案里没有 %s，可用 %s" % (
+                a.rp, [x["id"] for x in pf["profiles"]]))
+            raise SystemExit(6)
+        REPLICA_PROFILE = hit[0]
+        print("复刻判定工艺：%s（%s）" % (hit[0]["id"], hit[0]["name"]))
     fs = expand(a.assets)
     print("输入 %d 个模型" % len(fs))
     if not fs:

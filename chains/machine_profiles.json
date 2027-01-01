@@ -1,0 +1,38 @@
+{
+  "version": "v0.1",
+  "note": "阈值是工艺能力声明，不是判定宽松度。改这里等于改工艺，必须留痕。",
+  "profiles": [
+    {
+      "id": "AM-SLA",
+      "name": "增材成型（光固化/喷墨砂打印）",
+      "limits": {
+        "min_wall_mm": 1.2,
+        "min_feature_mm": 0.4,
+        "max_overhang_frac": 0.35,
+        "min_grasp_mm": 2.0,
+        "travel_mm": [
+          300.0,
+          300.0,
+          400.0
+        ]
+      },
+      "tolerance_regime": "不适用 GB/T 1804 尺寸链；按 ISO/ASTM 52900 类增材公差"
+    },
+    {
+      "id": "CAM-5X-FOAM",
+      "name": "五轴减材（代木/蜡模/泡沫模）",
+      "limits": {
+        "min_wall_mm": 2.0,
+        "min_feature_mm": 1.5,
+        "max_overhang_frac": 1.0,
+        "min_grasp_mm": 5.0,
+        "travel_mm": [
+          800.0,
+          800.0,
+          600.0
+        ]
+      },
+      "tolerance_regime": "曲面按 STL 编程；装夹面与定位孔按 GB/T 1804-m"
+    }
+  ]
+}
