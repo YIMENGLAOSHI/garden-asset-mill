@@ -69,11 +69,18 @@ def main():
         if not GRAMMAR.match(c):
             errs.append("图号不合语法：%s" % c)
     import subprocess
-    r = subprocess.run([sys.executable, "tools/make_mfg_pack.py",
-                        "--assets", "build/_ci_smoke_parts",
-                        "--outdir", out + "_atlas",
-                        "--codes", os.path.join(out, "codes.json")], cwd=ROOT,
-                       capture_output=True, text=True, timeout=900)
+    base = [sys.executable, "tools/make_mfg_pack.py",
+            "--assets", "build/_ci_smoke_parts",
+            "--outdir", out + "_atlas",
+            "--codes", os.path.join(out, "codes.json")]
+    # 反向用例：缺尺寸依据必须拒绝出图。两册"真实模型"图册就是在这种情况下
+    # 印出了千倍尺寸，所以这条拒绝行为本身要进 CI，而不是靠人记得写。
+    r0 = subprocess.run(base, cwd=ROOT, capture_output=True, text=True,
+                        timeout=900)
+    if r0.returncode == 0:
+        errs.append("未给 --size-basis 却成功出图：尺寸依据闸门失效")
+    r = subprocess.run(base + ["--size-basis", "CI 冒烟件：按 1 单位 = 1 mm 出图"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=900)
     if r.returncode:
         errs.append("零件图册生成失败：" + ((r.stdout or "") + (r.stderr or "")).strip()[-160:])
     else:
