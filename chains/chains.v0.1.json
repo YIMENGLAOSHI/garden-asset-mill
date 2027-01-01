@@ -470,6 +470,62 @@
       "tests": [
         "tests/test_gates.py"
       ]
+    },
+    {
+      "id": "C12-gai-architecture-engine",
+      "title": "GAI 架构 IR 引擎：几何事实 → 构件语义 → 正投影 → 尺寸出处 → 图幅组成 → 跨域一致性审计",
+      "input_formats": [
+        "glb",
+        "gltf",
+        "obj",
+        "stl"
+      ],
+      "stages": [
+        "S1",
+        "S2",
+        "S4"
+      ],
+      "gates": [
+        "G1",
+        "G2",
+        "G4",
+        "G5"
+      ],
+      "modules": [
+        "mill/architecture_consistency.py",
+        "mill/architecture_dimensions.py",
+        "mill/architecture_drafting.py",
+        "mill/architecture_drawing.py",
+        "mill/architecture_features.py",
+        "mill/architecture_geometry.py",
+        "mill/architecture_ir.py",
+        "mill/architecture_ir_v02.py",
+        "mill/architecture_sheets.py"
+      ],
+      "outputs": [
+        "pdf_machining_atlas",
+        "dxf_r12"
+      ],
+      "license_precondition": "与其余链一致：分发需来源许可可核验；本引擎自身不含第三方模型数据，仅处理输入网格。",
+      "provenance": {
+        "derived_from": "并行会话的 GAI 程序（garden-asset-mill 远端 14 条 feat/gai-* 分支）",
+        "why": "该引擎与本仓 S1/S2/S4 同属一条出图链路，不登记就会出现『有代码无链』的注册空洞，链路制度化即失效",
+        "validated_on": "合入后 112 项测试通过；16 份 GAI 规范文档随附",
+        "spec_docs": 10
+      },
+      "status": "implemented",
+      "evidence": "合入 architecture-ir v0.1/v0.2 与 model-drawing-bim-consistency 两条绿色最上层分支；assembly-graph / constraint-solver / semantic-candidates / audited-segmentation 四条分支的同类测试未通过（薄板 plate_like 排序、施工顺序末位 BEAM），属被取代的旧阶段，未合入。",
+      "tests": [
+        "tests/test_architecture_consistency.py",
+        "tests/test_architecture_dimensions.py",
+        "tests/test_architecture_drafting.py",
+        "tests/test_architecture_drawing.py",
+        "tests/test_architecture_features.py",
+        "tests/test_architecture_geometry.py",
+        "tests/test_architecture_ir.py",
+        "tests/test_architecture_ir_v02.py",
+        "tests/test_architecture_sheets.py"
+      ]
     }
   ]
 }
